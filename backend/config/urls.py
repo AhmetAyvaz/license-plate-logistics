@@ -1,0 +1,25 @@
+from django.contrib import admin
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from config.views import (
+    SystemParameterViewSet, VehicleEntryViewSet, DepotViewSet, WhiteListViewSet,
+    UserViewSet, DashboardStatsView, PlateReportView, DailyReportView, UserReportView,
+    TableSettingsViewSet
+)
+
+router = DefaultRouter()
+router.register(r'parameters', SystemParameterViewSet)
+router.register(r'entries', VehicleEntryViewSet)
+router.register(r'depots', DepotViewSet)
+router.register(r'whitelist', WhiteListViewSet)
+router.register(r'users', UserViewSet)
+router.register(r'dashboard', DashboardStatsView, basename='dashboard')
+router.register(r'reports/plate', PlateReportView, basename='report-plate')
+router.register(r'reports/daily', DailyReportView, basename='report-daily')
+router.register(r'reports/user', UserReportView, basename='report-user')
+router.register(r'table-settings', TableSettingsViewSet)
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('api/', include(router.urls)),
+]

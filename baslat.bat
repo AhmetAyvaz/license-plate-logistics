@@ -1,0 +1,3 @@
+@echo off
+echo Uygulama Baslatiliyor... Lutfen bekleyiniz...
+PowerShell -NoProfile -ExecutionPolicy Bypass -Command "& '%~dp0start_app.ps1'"

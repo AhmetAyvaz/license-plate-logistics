@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+bin/
+obj/
+*.pyc
+__pycache__/
+
+# Environment variables
+.env
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.idea/
+.vscode/
+
+# Build results
+dist/
+build/
+
+# Installers
+installers/*.exe
+
+# Node binary
+bin/node/node.exe

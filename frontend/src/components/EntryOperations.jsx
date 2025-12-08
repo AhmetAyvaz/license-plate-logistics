@@ -1,0 +1,197 @@
+import React, { useState, useEffect } from 'react';
+import { Package, Trash2, X, Info, RefreshCw } from 'lucide-react';
+import { entryService } from '../services/entryService';
+import { depotService } from '../services/depotService';
+import DataTable from './common/DataTable';
+import ViewSettingsModal from './common/ViewSettingsModal';
+import DetailsModal from './common/DetailsModal';
+import { useTableConfig } from '../hooks/useTableConfig';
+import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
+
+export default function EntryOperations() {
+    const [entries, setEntries] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
+    const [selectedRecord, setSelectedRecord] = useState(null);
+    const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [formData, setFormData] = useState({
+        company: '',
+        plate: '',
+        weight_count_target: 2,
+        transaction_type: 'Giris',
+        load_order_pdf: null
+    });
+
+    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('entry_table', DEFAULT_TABLE_CONFIGS['entry_table']);
+
+    const fetchData = async () => {
+        try {
+            const [entriesData, depotsData] = await Promise.all([
+                entryService.getAll(),
+                depotService.getAll()
+            ]);
+            setEntries(entriesData);
+            setDepots(depotsData);
+        } catch (error) {
+            console.error("Error fetching data:", error);
+        }
+    };
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const handleAction = async (action, record) => {
+        if (action === 'Sil') {
+            if (window.confirm('Bu kaydı silmek istediğinize emin misiniz?')) {
+                try {
+                    await entryService.delete(record.id);
+                    fetchData();
+                } catch (error) {
+                    console.error("Error deleting entry:", error);
+                    alert("Silme işlemi sırasında hata oluştu.");
+                }
+            }
+        } else if (action === 'Yükleme Emri') {
+            if (record.load_order_pdf) {
+                window.open(record.load_order_pdf, '_blank');
+            } else {
+                alert('Yükleme emri bulunamadı.');
+            }
+        } else if (action === 'Güncelle') {
+            alert("Güncelleme özelliği henüz tam olarak aktif değil.");
+        } else if (action === 'Detaylar') {
+            setSelectedRecord(record);
+            setIsDetailsOpen(true);
+        }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        const data = new FormData();
+        Object.keys(formData).forEach(key => {
+            if (formData[key] !== null) {
+                data.append(key, formData[key]);
+            }
+        });
+
+        try {
+            await entryService.create(data);
+            setIsModalOpen(false);
+            fetchData();
+            setFormData({ company: '', plate: '', weight_count_target: 2, transaction_type: 'Giris', load_order_pdf: null });
+        } catch (error) {
+            console.error("Error creating entry:", error);
+            alert("Kayıt oluşturulurken hata oluştu.");
+        }
+    };
+
+    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+
+    const actionButtons = [
+        { icon: Package, label: 'Yükleme Emri', colorClass: 'bg-orange-500 text-white', action: 'Yükleme Emri' },
+        { icon: RefreshCw, label: 'Güncelle', colorClass: 'bg-blue-500 text-white', action: 'Güncelle' },
+        { icon: Info, label: 'Detaylar', colorClass: 'bg-gray-500 text-white', action: 'Detaylar' },
+        { icon: Trash2, label: 'Sil', colorClass: 'bg-red-500 text-white', action: 'Sil' },
+    ];
+
+    const formatTime = (dateString) => {
+        if (!dateString) return '-';
+        const date = new Date(dateString);
+        return date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    };
+
+    const customRenderers = {
+        status: (record) => (
+            <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
+                ${record.status === 'bekleniyor' ? 'bg-yellow-100 text-yellow-800 animate-blink' :
+                    record.status === 'atamasi_yapildi' ? 'bg-blue-100 text-blue-800 animate-blink' :
+                        record.status === 'yuklendi' ? 'bg-green-100 text-green-800 animate-blink' :
+                            'bg-gray-100 text-gray-800'
+                }`}>
+                {record.status.toUpperCase()}
+            </span>
+        ),
+        assigned_depot: (record) => {
+            const depot = depots.find(d => d.id === record.assigned_depot);
+            return <span className="font-medium text-gray-700">{depot ? depot.name : (record.depot_name || '')}</span>;
+        },
+        entry_time: (record) => formatTime(record.entry_time),
+        assignment_time: (record) => formatTime(record.assignment_time),
+        loading_time: (record) => formatTime(record.loading_time),
+    };
+
+    return (
+        <>
+            <DataTable
+                data={entries}
+                columns={columns}
+                title="Sisteme Giriş İşlemleri"
+                actionButtons={actionButtons}
+                customRenderers={customRenderers}
+                onAction={handleAction}
+                onNewRecordClick={() => setIsModalOpen(true)}
+                onSettingsClick={() => setIsViewSettingsOpen(true)}
+                onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
+                onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
+            />
+
+            <ViewSettingsModal
+                isOpen={isViewSettingsOpen}
+                onClose={() => setIsViewSettingsOpen(false)}
+                columns={configColumns}
+                onColumnChange={(newCols) => saveConfig(newCols)}
+            />
+
+            <DetailsModal
+                isOpen={isDetailsOpen}
+                onClose={() => setIsDetailsOpen(false)}
+                record={selectedRecord}
+                depots={depots}
+            />
+
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-3xl shadow-2xl p-6 w-full max-w-2xl">
+                        <div className="flex justify-between items-center border-b pb-4 mb-4">
+                            <h3 className="text-xl font-bold text-gray-900">Yeni Kayıt Girişi</h3>
+                            <button onClick={() => setIsModalOpen(false)}><X size={24} /></button>
+                        </div>
+                        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
+                            <input
+                                type="text" placeholder="Firma Adı" required
+                                className="p-3 border rounded-lg"
+                                value={formData.company}
+                                onChange={e => setFormData({ ...formData, company: e.target.value })}
+                            />
+                            <input
+                                type="text" placeholder="Plaka (Örn: 34 ABC 123)" required
+                                className="p-3 border rounded-lg"
+                                value={formData.plate}
+                                onChange={e => setFormData({ ...formData, plate: e.target.value })}
+                            />
+                            <select
+                                className="p-3 border rounded-lg"
+                                value={formData.transaction_type}
+                                onChange={e => setFormData({ ...formData, transaction_type: e.target.value })}
+                            >
+                                <option value="Giris">Hammadde Bırakma</option>
+                                <option value="Cikis">Malzeme Çıkışı</option>
+                            </select>
+                            <input
+                                type="file" accept=".pdf"
+                                className="col-span-2 p-3 border rounded-lg"
+                                onChange={e => setFormData({ ...formData, load_order_pdf: e.target.files[0] })}
+                            />
+                            <div className="col-span-2 flex justify-end gap-3 mt-4">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 bg-gray-500 text-white rounded-xl">İptal</button>
+                                <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-xl">Kaydet</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
