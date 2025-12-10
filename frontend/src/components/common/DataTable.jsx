@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Plus, Settings2, ChevronLeft, ChevronRight, FileText, FileSpreadsheet } from 'lucide-react';
+import Button from './Button';
 
 export default function DataTable({
     data,
@@ -143,15 +144,17 @@ export default function DataTable({
                                                     ? (
                                                         <div className="flex space-x-2">
                                                             {actionButtons.map(btn => (
-                                                                <button
+                                                                <Button
                                                                     key={btn.label}
+                                                                    variant={btn.variant || (btn.colorClass ? 'custom' : 'primary')} // Support legacy colorClass for now via custom handling or mapping
+                                                                    size="sm"
+                                                                    icon={btn.icon}
                                                                     onClick={() => onAction(btn.action, record)}
                                                                     disabled={btn.disabled && btn.disabled(record)}
-                                                                    className={`flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${btn.colorClass} ${btn.disabled && btn.disabled(record) ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-80'}`}
+                                                                    className={btn.colorClass /* Carry over legacy classes for compatibility during refactor */}
                                                                 >
-                                                                    <btn.icon size={14} />
                                                                     {btn.label}
-                                                                </button>
+                                                                </Button>
                                                             ))}
                                                         </div>
                                                     )

@@ -1,24 +1,28 @@
 import { useState, useEffect } from 'react';
 import api from '../api';
+import configService from '../services/configService';
 
-export const useTableConfig = (tableName, defaultColumns) => {
+export const useTableConfig = (tableName, defaultColumns = []) => {
     const [columns, setColumns] = useState(defaultColumns);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchConfig = async () => {
             try {
-                const response = await api.get(`table-settings/${tableName}/`);
-                if (response.data && response.data.columns && response.data.columns.length > 0) {
-                    // Merge saved config with default columns to handle new code-level columns
-                    // or just use saved config if we trust it fully.
-                    // For now, let's trust the saved config but maybe ensure all keys exist?
-                    // Simpler: Use saved config.
-                    setColumns(response.data.columns);
+                // Fetch dynamic columns from the backend
+                const dynamicColumns = await configService.fetchTableConfig(tableName);
+                
+                if (dynamicColumns && dynamicColumns.length > 0) {
+                    // Use columns from backend (BusinessSettings)
+                    setColumns(dynamicColumns);
+                } else {
+                    // Fall back to defaults if API returns nothing
+                    setColumns(defaultColumns);
                 }
             } catch (error) {
-                // If 404 or error, use defaults
-                // console.log(`No config found for ${tableName}, using defaults.`);
+                console.error(`Error fetching config for ${tableName}:`, error);
+                // Use defaults if API fails
+                setColumns(defaultColumns);
             } finally {
                 setLoading(false);
             }
@@ -29,6 +33,13 @@ export const useTableConfig = (tableName, defaultColumns) => {
         } else {
             setLoading(false);
         }
+
+        // Subscribe to column changes from BusinessSettings
+        const unsubscribe = configService.subscribeToColumnChanges(tableName, () => {
+            fetchConfig();
+        });
+
+        return unsubscribe;
     }, [tableName]);
 
     const saveConfig = async (newColumns) => {

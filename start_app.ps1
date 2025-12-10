@@ -1,4 +1,73 @@
 # Check if running as administrator might be needed for some installs, but usually not for local dev.
+if ($IsLinux -or $IsMacOS) {
+    Write-Host "Linux/Mac ortamı algılandı. Servisler başlatılıyor..." -ForegroundColor Cyan
+    $scriptPath = $PSScriptRoot
+    
+    # Backend
+    Set-Location "$scriptPath/backend"
+    if (!(Test-Path "venv")) {
+        Write-Host "Creating Python virtual environment..." -ForegroundColor Yellow
+        python3 -m venv venv
+    }
+    Write-Host "Activating virtual environment..." -ForegroundColor Yellow
+    $venvActivate = "$scriptPath/backend/venv/bin/activate"
+    . $venvActivate
+    Write-Host "Installing backend requirements into venv..." -ForegroundColor Yellow
+    ./venv/bin/pip install --upgrade pip
+    ./venv/bin/pip install -r requirements.txt
+    Write-Host "Running migrations..." -ForegroundColor Yellow
+    ./venv/bin/python manage.py makemigrations
+    ./venv/bin/python manage.py migrate
+    Write-Host "Seeding database..." -ForegroundColor Yellow
+    ./venv/bin/python seed_data.py
+    Write-Host "Starting Backend Server..." -ForegroundColor Green
+    nohup ./venv/bin/python manage.py runserver &
+
+    # Frontend
+    Set-Location "$scriptPath/frontend"
+    Write-Host "Installing frontend dependencies..." -ForegroundColor Yellow
+    npm install
+    Write-Host "Starting Frontend Server..." -ForegroundColor Green
+    nohup npm run dev &
+    
+    Write-Host "--------------------------------" -ForegroundColor Cyan
+    Write-Host "System launch initiated!" -ForegroundColor Cyan
+    Write-Host "Backend: http://localhost:8000" -ForegroundColor Cyan
+    Write-Host "Frontend: http://localhost:3000" -ForegroundColor Cyan
+    Write-Host "--------------------------------" -ForegroundColor Cyan
+    
+    # Otomatik tarayıcı açma (Linux/Mac)
+    Start-Sleep -Seconds 3
+    if (Get-Command xdg-open -ErrorAction SilentlyContinue) {
+        Write-Host "Tarayıcı açılıyor: http://localhost:3000" -ForegroundColor Green
+        xdg-open http://localhost:3000
+    } elseif (Get-Command open -ErrorAction SilentlyContinue) {
+        Write-Host "Tarayıcı açılıyor: http://localhost:3000" -ForegroundColor Green
+        open http://localhost:3000
+    }
+    exit
+}
+    ./venv/bin/pip install -r requirements.txt
+    Write-Host "Running migrations..." -ForegroundColor Yellow
+    ./venv/bin/python manage.py makemigrations
+    ./venv/bin/python manage.py migrate
+    Write-Host "Seeding database..." -ForegroundColor Yellow
+    ./venv/bin/python seed_data.py
+    Write-Host "Starting Backend Server..." -ForegroundColor Green
+    nohup ./venv/bin/python manage.py runserver &
+    # Frontend
+    Set-Location "$scriptPath/frontend"
+    Write-Host "Installing frontend dependencies..." -ForegroundColor Yellow
+    npm install
+    Write-Host "Starting Frontend Server..." -ForegroundColor Green
+    nohup npm run dev &
+    Write-Host "--------------------------------" -ForegroundColor Cyan
+    Write-Host "System launch initiated!" -ForegroundColor Cyan
+    Write-Host "Backend: http://localhost:8000" -ForegroundColor Cyan
+    Write-Host "Frontend: http://localhost:3000" -ForegroundColor Cyan
+    Write-Host "--------------------------------" -ForegroundColor Cyan
+    exit
+
 
 Write-Host "Starting PLAKA OTOMASYON System..." -ForegroundColor Cyan
 
@@ -27,7 +96,7 @@ if ($scriptPath.StartsWith("\\")) {
 }
 
 # ---------------------------------------------------------
-# 1. Determine Python Command
+# 1. Determine Python Command4
 # ---------------------------------------------------------
 function Test-Command {
     param($cmd)

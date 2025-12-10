@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     # Local
     'core',
     'logistics',
+    'dynamics',
 ]
 
 MIDDLEWARE = [

@@ -3,6 +3,7 @@ import { Truck, Package, Info, RefreshCw, X } from 'lucide-react';
 import { entryService } from '../services/entryService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
+import Button from './common/Button';
 import ViewSettingsModal from './common/ViewSettingsModal';
 import DetailsModal from './common/DetailsModal';
 import { useTableConfig } from '../hooks/useTableConfig';
@@ -11,11 +12,12 @@ import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 export default function LoadingOperations() {
     const [entries, setEntries] = useState([]);
     const [depots, setDepots] = useState([]);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
     const [updatingRows, setUpdatingRows] = useState({}); // Track rows in "update" mode
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
 
+    // Fetch dynamic columns from BusinessSettings, with fallback to defaults
     const { columns: configColumns, setColumns, saveConfig } = useTableConfig('loading_table', DEFAULT_TABLE_CONFIGS['loading_table']);
 
     const fetchData = async () => {
@@ -95,65 +97,74 @@ export default function LoadingOperations() {
                 if (isUpdating) {
                     return (
                         <div className="flex gap-2">
-                            <button
+                            <Button
                                 onClick={() => handleAction('İptal', record)} // Just cancel update mode for now
-                                className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-gray-500 text-white hover:bg-gray-600"
+                                variant="secondary"
+                                size="sm"
+                                icon={X}
                             >
-                                <X size={14} />
                                 İptal
-                            </button>
+                            </Button>
                             {/* Add actual update logic here if needed, e.g. revert status */}
                         </div>
                     );
                 } else {
                     return (
                         <div className="flex gap-2">
-                            <button
+                            <Button
                                 onClick={() => handleAction('Güncelle', record)}
-                                className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-blue-500 text-white hover:bg-blue-600"
+                                variant="purple"
+                                size="sm"
+                                icon={RefreshCw}
                             >
-                                <RefreshCw size={14} />
                                 Güncelle
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 onClick={() => handleAction('Yükleme Emri', record)}
-                                className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-orange-500 text-white hover:bg-orange-600"
+                                variant="warning"
+                                size="sm"
+                                icon={Package}
                             >
-                                <Package size={14} />
                                 Yükleme Emri
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 onClick={() => handleAction('Detaylar', record)}
-                                className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-gray-500 text-white hover:bg-gray-600"
+                                variant="secondary"
+                                size="sm"
+                                icon={Info}
                             >
-                                <Info size={14} />
-                            </button>
+                                Detaylar
+                            </Button>
                         </div>
                     );
                 }
             } else {
                 return (
                     <div className="flex gap-2">
-                        <button
+                        <Button
                             onClick={() => handleAction('Yüklendi Olarak İşaretle', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-green-600 text-white hover:bg-green-700"
+                            variant="success"
+                            size="sm"
+                            icon={Truck}
                         >
-                            <Truck size={14} />
                             Yüklendi
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             onClick={() => handleAction('Yükleme Emri', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-orange-500 text-white hover:bg-orange-600"
+                            variant="warning"
+                            size="sm"
+                            icon={Package}
                         >
-                            <Package size={14} />
                             Yükleme Emri
-                        </button>
-                        <button
-                            onClick={() => handleAction('Detaylar', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-gray-500 text-white hover:bg-gray-600"
-                        >
-                            <Info size={14} />
-                        </button>
+                        </Button>
+                            <Button
+                                onClick={() => handleAction('Detaylar', record)}
+                                variant="secondary"
+                                size="sm"
+                                icon={Info}
+                            >
+                                Detaylar
+                            </Button>
                     </div>
                 );
             }

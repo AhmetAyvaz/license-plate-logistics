@@ -23,6 +23,7 @@ export default function EntryOperations() {
         load_order_pdf: null
     });
 
+    // Fetch dynamic columns from BusinessSettings, with fallback to defaults
     const { columns: configColumns, setColumns, saveConfig } = useTableConfig('entry_table', DEFAULT_TABLE_CONFIGS['entry_table']);
 
     const fetchData = async () => {

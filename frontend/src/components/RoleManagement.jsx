@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Edit, Trash2, Check, X, Info } from 'lucide-react';
 import DataTable from './common/DataTable';
+import Button from './common/Button';
 import ViewSettingsModal from './common/ViewSettingsModal';
 import { useTableConfig } from '../hooks/useTableConfig';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
@@ -50,9 +51,9 @@ export default function RoleManagement() {
     }, []);
 
     const actionButtons = [
-        { icon: Info, label: 'Detaylar', colorClass: 'bg-gray-500 text-white', action: 'Details' },
-        { icon: Edit, label: 'Düzenle', colorClass: 'bg-blue-500 text-white', action: 'Edit' },
-        { icon: Trash2, label: 'Sil', colorClass: 'bg-red-500 text-white', action: 'Delete' },
+        { icon: Info, label: 'Detaylar', variant: 'secondary', action: 'Details' },
+        { icon: Edit, label: 'Düzenle', variant: 'primary', action: 'Edit' },
+        { icon: Trash2, label: 'Sil', variant: 'danger', action: 'Delete' },
     ];
 
     const handleAction = async (action, record) => {
@@ -188,7 +189,7 @@ export default function RoleManagement() {
                             </div>
                         </div>
                         <div className="mt-6 flex justify-end">
-                            <button onClick={() => setIsDetailsModalOpen(false)} className="px-6 py-2 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700">Kapat</button>
+                            <Button onClick={() => setIsDetailsModalOpen(false)} variant="primary">Kapat</Button>
                         </div>
                     </div>
                 </div>
@@ -239,8 +240,8 @@ export default function RoleManagement() {
                             </div>
 
                             <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-2 bg-gray-100 text-gray-700 font-medium rounded-xl hover:bg-gray-200 transition-colors">İptal</button>
-                                <button type="submit" className="px-6 py-2 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-500/30 transition-all">Kaydet</button>
+                                <Button type="button" onClick={() => setIsModalOpen(false)} variant="ghost">İptal</Button>
+                                <Button type="submit" variant="primary">Kaydet</Button>
                             </div>
                         </form>
                     </div>

@@ -3,6 +3,7 @@ import { ArrowRightLeft, Info, Package } from 'lucide-react';
 import { entryService } from '../services/entryService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
+import Button from './common/Button';
 import ViewSettingsModal from './common/ViewSettingsModal';
 import DetailsModal from './common/DetailsModal';
 import { useTableConfig } from '../hooks/useTableConfig';
@@ -17,6 +18,7 @@ export default function AssignmentOperations() {
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
+    // Fetch dynamic columns from BusinessSettings, with fallback to defaults
     const { columns: configColumns, setColumns, saveConfig } = useTableConfig('assignment_table', DEFAULT_TABLE_CONFIGS['assignment_table']);
 
     const fetchData = async () => {
@@ -122,44 +124,51 @@ export default function AssignmentOperations() {
             if (!isAssigned || isEditing) {
                 return (
                     <div className="flex gap-2">
-                        <button
+                        <Button
                             onClick={() => handleAction('Depoya Ata', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-indigo-600 text-white hover:bg-indigo-700"
+                            variant="purple"
+                            size="sm"
+                            icon={ArrowRightLeft}
                         >
-                            <ArrowRightLeft size={14} />
                             Depoya Ata
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             onClick={() => handleAction('Detaylar', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-gray-500 text-white hover:bg-gray-600"
+                            variant="secondary"
+                            size="sm"
+                            icon={Info}
                         >
-                            <Info size={14} />
-                        </button>
+                            Detaylar
+                        </Button>
                     </div>
                 );
             } else {
                 return (
                     <div className="flex gap-2">
-                        <button
+                        <Button
                             onClick={() => handleAction('YuklemeEmri', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-red-500 text-white hover:bg-red-600"
-                            title="Yükleme Emri"
+                            variant="warning"
+                            size="sm"
+                            icon={Package}
                         >
-                            <Package size={14} />
-                        </button>
-                        <button
+                            Yükleme Emri
+                        </Button>
+                        <Button
                             onClick={() => handleAction('Güncelle', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-orange-500 text-white hover:bg-orange-600"
+                            variant="primary"
+                            size="sm"
+                            icon={ArrowRightLeft}
                         >
-                            <ArrowRightLeft size={14} />
                             Güncelle
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             onClick={() => handleAction('Detaylar', record)}
-                            className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-gray-500 text-white hover:bg-gray-600"
+                            variant="secondary"
+                            size="sm"
+                            icon={Info}
                         >
-                            <Info size={14} />
-                        </button>
+                            Detaylar
+                        </Button>
                     </div>
                 );
             }

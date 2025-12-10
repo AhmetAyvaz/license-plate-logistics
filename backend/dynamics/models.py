@@ -1,0 +1,186 @@
+from django.db import models
+import json
+
+class DynamicTable(models.Model):
+    """Dinamik tablo tanımı"""
+    name = models.CharField(max_length=100, unique=True, help_text="Tablo adı (örn: vehicle_entries)")
+    display_name = models.CharField(max_length=100, help_text="Görüntü adı (örn: Araç Girişleri)")
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Dinamik Tablo"
+        verbose_name_plural = "Dinamik Tablolar"
+
+    def __str__(self):
+        return self.display_name
+
+    def get_columns(self):
+        """Bu tabloya ait tüm kolonları döndür"""
+        return self.columns.filter(is_active=True).order_by('order')
+
+
+class DynamicColumn(models.Model):
+    """Dinamik kolon tanımı"""
+    DATA_TYPE_CHOICES = [
+        ('TEXT', 'Metin (VARCHAR)'),
+        ('INTEGER', 'Tam Sayı (INT)'),
+        ('FLOAT', 'Ondalık Sayı (FLOAT)'),
+        ('DATE', 'Tarih (DATE)'),
+        ('DATETIME', 'Tarih Saat (DATETIME)'),
+        ('BOOLEAN', 'Evet/Hayır (BOOLEAN)'),
+        ('STATUS', 'Statü'),
+        ('DROPDOWN', 'Açılır Liste (Lookup)'),
+        ('JSON', 'JSON'),
+    ]
+
+    FIELD_TYPE_CHOICES = [
+        ('text', 'Metin'),
+        ('number', 'Sayı'),
+        ('date', 'Tarih'),
+        ('dropdown', 'Açılır Liste'),
+        ('checkbox', 'Kontrol Kutusu'),
+        ('button', 'Buton'),
+    ]
+
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='columns')
+    name = models.CharField(max_length=100, help_text="Kolon adı (örn: plate)")
+    display_name = models.CharField(max_length=100, help_text="Görüntü adı (örn: Plaka)")
+    data_type = models.CharField(max_length=20, choices=DATA_TYPE_CHOICES, default='TEXT')
+    field_type = models.CharField(max_length=20, choices=FIELD_TYPE_CHOICES, default='text', help_text="UI alan tipi")
+    
+    # Dropdown özelleştirmesi
+    lookup_table = models.ForeignKey('LookupTable', on_delete=models.SET_NULL, null=True, blank=True, help_text="Dropdown değerleri için lookup tablosu")
+    
+    # Buton özelleştirmesi
+    button_action = models.CharField(max_length=100, blank=True, help_text="Buton aksiyonu (delete, edit, vb.)")
+    button_label = models.CharField(max_length=50, blank=True, help_text="Buton etiketi")
+    button_color = models.CharField(max_length=20, blank=True, help_text="Buton rengi (danger, success, vb.)")
+    
+    is_required = models.BooleanField(default=False)
+    is_visible = models.BooleanField(default=True)
+    is_editable = models.BooleanField(default=True, help_text="Kullanıcılar bu alanı düzenleyebilir mi?")
+    order = models.IntegerField(default=0)
+    is_searchable = models.BooleanField(default=True)
+    is_sortable = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('table', 'name')
+
+    def __str__(self):
+        return f"{self.table.name}.{self.name}"
+
+
+class DynamicStatus(models.Model):
+    """Dinamik statü tanımı"""
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='statuses')
+    name = models.CharField(max_length=100, help_text="Statü adı (örn: Aktif)")
+    value = models.CharField(max_length=50, help_text="Statü değeri (örn: active)")
+    color = models.CharField(max_length=7, default='#cccccc', help_text="HEX renk kodu")
+    text_color = models.CharField(max_length=7, default='#000000', help_text="Yazı rengi")
+    has_pulse = models.BooleanField(default=False, help_text="Yanıp sönme efekti")
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    order = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('table', 'value')
+        verbose_name = "Dinamik Statü"
+        verbose_name_plural = "Dinamik Statüler"
+
+    def __str__(self):
+        return f"{self.table.name} - {self.name}"
+
+
+class LookupTable(models.Model):
+    """Dropdown/Açılır liste değerleri için lookup tablosu"""
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='lookup_tables')
+    name = models.CharField(max_length=100, help_text="Lookup tablosu adı (örn: Depot, Vehicle Type)")
+    display_name = models.CharField(max_length=100, help_text="Görüntü adı")
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('table', 'name')
+        verbose_name = "Lookup Tablosu"
+        verbose_name_plural = "Lookup Tabloları"
+
+    def __str__(self):
+        return f"{self.table.name} - {self.display_name}"
+
+
+class LookupValue(models.Model):
+    """Lookup tablosunun değerleri (depo isimleri, kullanıcı türleri vb.)"""
+    lookup_table = models.ForeignKey(LookupTable, on_delete=models.CASCADE, related_name='values')
+    value = models.CharField(max_length=100, help_text="Değer (örn: Depo-1)")
+    label = models.CharField(max_length=100, help_text="Gösterilen etiket (örn: Depo 1)")
+    code = models.CharField(max_length=50, blank=True, help_text="Kod (isteğe bağlı)")
+    color = models.CharField(max_length=7, blank=True, help_text="HEX renk kodu (isteğe bağlı)")
+    order = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('lookup_table', 'value')
+        verbose_name = "Lookup Değeri"
+        verbose_name_plural = "Lookup Değerleri"
+
+    def __str__(self):
+        return f"{self.lookup_table.name} - {self.label}"
+
+
+class DynamicRecord(models.Model):
+    """Dinamik tablo verisi"""
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='records')
+    data = models.JSONField(default=dict, help_text="Kolon verileri JSON formatında")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.CharField(max_length=100, blank=True)
+    updated_by = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        verbose_name = "Dinamik Kayıt"
+        verbose_name_plural = "Dinamik Kayıtlar"
+
+    def __str__(self):
+        return f"{self.table.name} - Record {self.id}"
+
+
+class TableMigrationLog(models.Model):
+    """Tablo değişikliklerinin loglanması"""
+    OPERATION_CHOICES = [
+        ('ADD_COLUMN', 'Kolon Ekleme'),
+        ('DELETE_COLUMN', 'Kolon Silme'),
+        ('UPDATE_COLUMN', 'Kolon Güncelleme'),
+        ('ADD_STATUS', 'Statü Ekleme'),
+        ('DELETE_STATUS', 'Statü Silme'),
+        ('UPDATE_STATUS', 'Statü Güncelleme'),
+    ]
+
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='migration_logs')
+    operation = models.CharField(max_length=50, choices=OPERATION_CHOICES)
+    affected_column = models.ForeignKey(DynamicColumn, on_delete=models.SET_NULL, null=True, blank=True)
+    affected_status = models.ForeignKey(DynamicStatus, on_delete=models.SET_NULL, null=True, blank=True)
+    old_data = models.JSONField(null=True, blank=True)
+    new_data = models.JSONField(null=True, blank=True)
+    performed_by = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.table.name} - {self.operation}"
