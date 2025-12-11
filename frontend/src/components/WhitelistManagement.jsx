@@ -46,8 +46,6 @@ export default function WhitelistManagement() {
         fetchData();
     }, []);
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
-
     const actionButtons = [
         { icon: Edit, label: 'Güncelle', colorClass: 'bg-blue-500 text-white', action: 'Update' },
         { icon: Trash2, label: 'Sil', colorClass: 'bg-red-500 text-white', action: 'Delete' },
