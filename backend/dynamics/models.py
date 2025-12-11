@@ -57,7 +57,7 @@ class DynamicColumn(models.Model):
     # Buton özelleştirmesi
     button_action = models.CharField(max_length=100, blank=True, help_text="Buton aksiyonu (delete, edit, vb.)")
     button_label = models.CharField(max_length=50, blank=True, help_text="Buton etiketi")
-    button_color = models.CharField(max_length=20, blank=True, help_text="Buton rengi (danger, success, vb.)")
+    button_color = models.TextField(blank=True, help_text="Buton rengi (danger, success, vb.) veya JSON format buton listesi")
     
     is_required = models.BooleanField(default=False)
     is_visible = models.BooleanField(default=True)

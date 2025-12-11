@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from dynamics.models import DynamicTable, DynamicColumn
+from dynamics.button_constants import AVAILABLE_BUTTONS, DEFAULT_TABLE_BUTTONS
 
 
 @api_view(['POST'])
@@ -92,7 +93,10 @@ def table_config_view(request):
             'order',
             'is_searchable',
             'is_sortable',
-            'is_editable'
+            'is_editable',
+            'button_action',
+            'button_label',
+            'button_color'
         )
         
         return Response({
@@ -247,3 +251,64 @@ class UserReportView(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(timestamp__date__lte=end_date)
             
         return queryset
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def available_buttons_view(request):
+    """
+    Sistemde kullanılabilecek tüm butonları döner.
+    """
+    return Response({
+        'buttons': list(AVAILABLE_BUTTONS.values())
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def table_buttons_view(request):
+    """
+    Belirtilen tablo için yapılandırılmış butonları döner.
+    Query: ?table_name=vehicle_entries
+    """
+    table_name = request.query_params.get('table_name')
+    
+    if not table_name:
+        return Response(
+            {'detail': 'table_name parametresi gereklidir'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    try:
+        # Tablo bilgisini getir
+        table = DynamicTable.objects.get(name=table_name)
+        
+        # işlemler kolonu bul
+        işlemler_col = table.columns.filter(name='işlemler').first()
+        
+        if not işlemler_col or not işlemler_col.button_color:
+            # Eğer henüz yapılandırılmamışsa varsayılan butonları döner
+            default_button_ids = DEFAULT_TABLE_BUTTONS.get(table_name, [])
+            buttons = [AVAILABLE_BUTTONS[btn_id] for btn_id in default_button_ids if btn_id in AVAILABLE_BUTTONS]
+            return Response({
+                'table_name': table.name,
+                'display_name': table.display_name,
+                'buttons': buttons,
+                'is_configured': False
+            }, status=status.HTTP_200_OK)
+        
+        import json
+        buttons = json.loads(işlemler_col.button_color)
+        
+        return Response({
+            'table_name': table.name,
+            'display_name': table.display_name,
+            'buttons': buttons,
+            'is_configured': True
+        }, status=status.HTTP_200_OK)
+        
+    except DynamicTable.DoesNotExist:
+        return Response(
+            {'detail': f'Tablo "{table_name}" bulunamadı'},
+            status=status.HTTP_404_NOT_FOUND
+        )

@@ -7,6 +7,7 @@ import { reportService } from '../services/reportService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
 import ViewSettingsModal from './common/ViewSettingsModal';
+import DynamicActionButtons from './common/DynamicActionButtons';
 import { useTableConfig } from '../hooks/useTableConfig';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
@@ -33,6 +34,11 @@ const PlateReport = ({ depots }) => {
         return date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     };
 
+    const handleAction = (action, record) => {
+        console.log(`Action: ${action}`, record);
+        alert(`İşlem: ${action}`);
+    };
+
     const customRenderers = {
         status: (record) => (
             <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
@@ -51,9 +57,24 @@ const PlateReport = ({ depots }) => {
         entry_time: (record) => formatTime(record.entry_time),
         assignment_time: (record) => formatTime(record.assignment_time),
         loading_time: (record) => formatTime(record.loading_time),
+        işlemler: (record) => {
+            const işlemlerColumn = configColumns.find(col => col.key === 'işlemler' || col.key === 'actions');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        }
     };
 
     const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+
+    const handleNewRecord = () => {
+        alert("Yeni plaka kaydı oluşturma modalı açılacak.");
+    };
 
     return (
         <div className="space-y-4">
@@ -99,7 +120,9 @@ const PlateReport = ({ depots }) => {
                 title="Plaka Bazlı Rapor Sonuçları"
                 actionButtons={[]}
                 customRenderers={customRenderers}
-                showNewRecordButton={false}
+                onAction={handleAction}
+                showNewRecordButton={true}
+                onNewRecordClick={handleNewRecord}
                 onSettingsClick={() => setIsViewSettingsOpen(true)}
             />
             <ViewSettingsModal
@@ -133,6 +156,11 @@ const DailyReport = ({ depots }) => {
         return date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     };
 
+    const handleAction = (action, record) => {
+        console.log(`Action: ${action}`, record);
+        alert(`İşlem: ${action}`);
+    };
+
     const customRenderers = {
         status: (record) => (
             <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
@@ -151,9 +179,24 @@ const DailyReport = ({ depots }) => {
         entry_time: (record) => formatTime(record.entry_time),
         assignment_time: (record) => formatTime(record.assignment_time),
         loading_time: (record) => formatTime(record.loading_time),
+        işlemler: (record) => {
+            const işlemlerColumn = configColumns.find(col => col.key === 'işlemler' || col.key === 'actions');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        }
     };
 
     const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+
+    const handleNewRecord = () => {
+        alert("Yeni günlük operasyon kaydı oluşturma modalı açılacak.");
+    };
 
     return (
         <div className="space-y-4">
@@ -180,7 +223,9 @@ const DailyReport = ({ depots }) => {
                 title="Günlük Rapor Sonuçları"
                 actionButtons={[]}
                 customRenderers={customRenderers}
-                showNewRecordButton={false}
+                onAction={handleAction}
+                showNewRecordButton={true}
+                onNewRecordClick={handleNewRecord}
                 onSettingsClick={() => setIsViewSettingsOpen(true)}
             />
             <ViewSettingsModal

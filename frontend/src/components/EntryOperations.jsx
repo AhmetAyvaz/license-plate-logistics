@@ -4,6 +4,8 @@ import { entryService } from '../services/entryService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
 import DetailsModal from './common/DetailsModal';
+import DynamicActionButtons from './common/DynamicActionButtons';
+import ViewSettings from './common/ViewSettings';
 import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
@@ -13,6 +15,8 @@ export default function EntryOperations() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
     const [formData, setFormData] = useState({
         company: '',
         plate: '',
@@ -25,7 +29,7 @@ export default function EntryOperations() {
     const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('vehicle_entries');
 
     // Fallback olarak default kolonları kullan
-    const columns = colsLoading 
+    const allColumns = colsLoading 
         ? DEFAULT_TABLE_CONFIGS['entry_table'].filter(c => c.visible).sort((a, b) => a.order - b.order)
         : dynamicCols
             .filter(col => col.is_visible !== false) // Sadece visible olanlar
@@ -36,6 +40,16 @@ export default function EntryOperations() {
                 order: col.order
             }))
             .sort((a, b) => a.order - b.order);
+
+    // View settings'e göre kolonları filter et
+    const columns = allColumns.filter(col => {
+        // Eğer visibleColumns boşsa tüm kolonları göster
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        // Aksi takdirde user preferences'ı kontrol et
+        return visibleColumns[col.key] !== false;
+    });
 
     const fetchData = async () => {
         try {
@@ -55,27 +69,39 @@ export default function EntryOperations() {
     }, []);
 
     const handleAction = async (action, record) => {
-        if (action === 'Sil') {
-            if (window.confirm('Bu kaydı silmek istediğinize emin misiniz?')) {
-                try {
-                    await entryService.delete(record.id);
-                    fetchData();
-                } catch (error) {
-                    console.error("Error deleting entry:", error);
-                    alert("Silme işlemi sırasında hata oluştu.");
+        // Map button actions to actual handlers
+        switch(action) {
+            case 'delete':
+            case 'Sil':
+                if (window.confirm('Bu kaydı silmek istediğinize emin misiniz?')) {
+                    try {
+                        await entryService.delete(record.id);
+                        fetchData();
+                    } catch (error) {
+                        console.error("Error deleting entry:", error);
+                        alert("Silme işlemi sırasında hata oluştu.");
+                    }
                 }
-            }
-        } else if (action === 'Yükleme Emri') {
-            if (record.load_order_pdf) {
-                window.open(record.load_order_pdf, '_blank');
-            } else {
-                alert('Yükleme emri bulunamadı.');
-            }
-        } else if (action === 'Güncelle') {
-            alert("Güncelleme özelliği henüz tam olarak aktif değil.");
-        } else if (action === 'Detaylar') {
-            setSelectedRecord(record);
-            setIsDetailsOpen(true);
+                break;
+            case 'create_loading_order':
+            case 'Yükleme Emri':
+                if (record.load_order_pdf) {
+                    window.open(record.load_order_pdf, '_blank');
+                } else {
+                    alert('Yükleme emri bulunamadı.');
+                }
+                break;
+            case 'edit':
+            case 'Güncelle':
+                alert("Güncelleme özelliği henüz tam olarak aktif değil.");
+                break;
+            case 'view':
+            case 'Detaylar':
+                setSelectedRecord(record);
+                setIsDetailsOpen(true);
+                break;
+            default:
+                console.warn('Unknown action:', action);
         }
     };
 
@@ -130,6 +156,18 @@ export default function EntryOperations() {
         entry_time: (record) => formatTime(record.entry_time),
         assignment_time: (record) => formatTime(record.assignment_time),
         loading_time: (record) => formatTime(record.loading_time),
+        işlemler: (record) => {
+            // Get buttons from the işlemler column config
+            const işlemlerColumn = dynamicCols.find(col => col.name === 'işlemler');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        }
     };
 
     return (
@@ -142,6 +180,7 @@ export default function EntryOperations() {
                 customRenderers={customRenderers}
                 onAction={handleAction}
                 onNewRecordClick={() => setIsModalOpen(true)}
+                onSettingsClick={() => setShowViewSettings(true)}
                 onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
                 onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
             />
@@ -151,6 +190,14 @@ export default function EntryOperations() {
                 onClose={() => setIsDetailsOpen(false)}
                 record={selectedRecord}
                 depots={depots}
+            />
+
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="vehicle_entries"
             />
 
             {isModalOpen && (

@@ -6,6 +6,8 @@ import DataTable from './common/DataTable';
 import Button from './common/Button';
 
 import DetailsModal from './common/DetailsModal';
+import DynamicActionButtons from './common/DynamicActionButtons';
+import ViewSettings from './common/ViewSettings';
 import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
@@ -15,13 +17,15 @@ export default function LoadingOperations() {
     const [updatingRows, setUpdatingRows] = useState({}); // Track rows in "update" mode
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
 
     // Fetch dynamic columns from BusinessSettings, with fallback to defaults
     // Dinamik kolonları API'den çek (parametreler ekranından)
     const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('loading_operations');
 
     // Fallback olarak default kolonları kullan
-    const columns = colsLoading 
+    const allColumns = colsLoading 
         ? DEFAULT_TABLE_CONFIGS['loading_table'].filter(c => c.visible).sort((a, b) => a.order - b.order)
         : dynamicCols
             .filter(col => col.is_visible !== false)
@@ -32,6 +36,14 @@ export default function LoadingOperations() {
                 order: col.order
             }))
             .sort((a, b) => a.order - b.order);
+
+    // View settings'e göre kolonları filter et
+    const columns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     const fetchData = async () => {
         try {
@@ -52,29 +64,39 @@ export default function LoadingOperations() {
     }, []);
 
     const handleAction = async (action, record) => {
-        if (action === 'Yüklendi Olarak İşaretle') {
-            try {
-                await entryService.markLoaded(record.id);
-                alert('Yükleme işlemi tamamlandı.');
-                fetchData();
-            } catch (error) {
-                console.error("Loading error:", error);
-                alert("İşlem sırasında hata oluştu.");
-            }
-        } else if (action === 'Yükleme Emri') {
-            if (record.load_order_pdf) {
-                window.open(record.load_order_pdf, '_blank');
-            } else {
-                alert('Yükleme emri bulunamadı.');
-            }
-        } else if (action === 'Detaylar') {
-            setSelectedRecord(record);
-            setIsDetailsOpen(true);
-        } else if (action === 'Güncelle') {
-            // Toggle update mode
-            setUpdatingRows(prev => ({ ...prev, [record.id]: true }));
-        } else if (action === 'İptal') {
-            setUpdatingRows(prev => ({ ...prev, [record.id]: false }));
+        switch(action) {
+            case 'mark_loaded':
+            case 'Yüklendi Olarak İşaretle':
+                try {
+                    await entryService.markLoaded(record.id);
+                    alert('Yükleme işlemi tamamlandı.');
+                    fetchData();
+                } catch (error) {
+                    console.error("Loading error:", error);
+                    alert("İşlem sırasında hata oluştu.");
+                }
+                break;
+            case 'Yükleme Emri':
+                if (record.load_order_pdf) {
+                    window.open(record.load_order_pdf, '_blank');
+                } else {
+                    alert('Yükleme emri bulunamadı.');
+                }
+                break;
+            case 'view':
+            case 'Detaylar':
+                setSelectedRecord(record);
+                setIsDetailsOpen(true);
+                break;
+            case 'edit':
+            case 'Güncelle':
+                setUpdatingRows(prev => ({ ...prev, [record.id]: true }));
+                break;
+            case 'İptal':
+                setUpdatingRows(prev => ({ ...prev, [record.id]: false }));
+                break;
+            default:
+                console.warn('Unknown action:', action);
         }
     };
 
@@ -102,6 +124,18 @@ export default function LoadingOperations() {
         entry_time: (record) => formatTime(record.entry_time),
         assignment_time: (record) => formatTime(record.assignment_time),
         loading_time: (record) => formatTime(record.loading_time),
+        işlemler: (record) => {
+            // Get buttons from the işlemler column config
+            const işlemlerColumn = dynamicCols.find(col => col.name === 'işlemler');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        },
         actions: (record) => {
             const isLoaded = record.status === 'yuklendi';
             const isUpdating = updatingRows[record.id];
@@ -193,6 +227,7 @@ export default function LoadingOperations() {
                 actionButtons={[]} // Using customRenderers
                 customRenderers={customRenderers}
                 onAction={handleAction}
+                onSettingsClick={() => setShowViewSettings(true)}
                 showNewRecordButton={false}
                 onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
                 onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
@@ -203,6 +238,14 @@ export default function LoadingOperations() {
                 onClose={() => setIsDetailsOpen(false)}
                 record={selectedRecord}
                 depots={depots}
+            />
+
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="loading_operations"
             />
         </>
     );

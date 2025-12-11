@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, Save, X, AlertCircle, ChevronDown, Eye, EyeOff, History } from 'lucide-react';
-import axios from 'axios';
+import api from '../api';
 import configService from '../services/configService';
 
 const API_URL = 'http://localhost:8000/api/dynamics';
@@ -20,6 +20,9 @@ export default function BusinessSettings() {
   const [editingData, setEditingData] = useState({});
   const [showAuditLog, setShowAuditLog] = useState(false);
   const [showAddColumnModal, setShowAddColumnModal] = useState(false);
+  const [showButtonPickerModal, setShowButtonPickerModal] = useState(false);
+  const [availableButtons, setAvailableButtons] = useState([]);
+  const [selectedButtons, setSelectedButtons] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   
@@ -61,13 +64,23 @@ export default function BusinessSettings() {
   // Sayfaları yükle
   useEffect(() => {
     fetchPages();
+    fetchAvailableButtons();
   }, []);
+
+  const fetchAvailableButtons = async () => {
+    try {
+      const response = await api.get(`available-buttons/`);
+      setAvailableButtons(response.data.buttons || []);
+    } catch (err) {
+      console.error('Butonlar yüklenemedi:', err);
+    }
+  };
 
   const fetchPages = async () => {
     try {
       setLoading(true);
       setError('');
-      const response = await axios.get(`${API_URL}/tables/`);
+      const response = await api.get(`dynamics/tables/`);
       setPages(response.data);
     } catch (err) {
       setError('Sayfalar yüklenemedi: ' + err.message);
@@ -87,7 +100,7 @@ export default function BusinessSettings() {
   const fetchColumnsForPage = async (tableId) => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API_URL}/tables/${tableId}/`);
+      const response = await api.get(`dynamics/tables/${tableId}/`);
       setSelectedPage(response.data);
       setColumns(response.data.columns || []);
       setError('');
@@ -107,8 +120,8 @@ export default function BusinessSettings() {
     }
 
     try {
-      const response = await axios.patch(
-        `${API_URL}/columns/${columnId}/toggle_visibility/`,
+      const response = await api.patch(
+        `dynamics/columns/${columnId}/toggle_visibility/`,
         { is_visible: !currentVisibility }
       );
 
@@ -145,7 +158,7 @@ export default function BusinessSettings() {
     }
 
     try {
-      await axios.patch(`${API_URL}/columns/${columnId}/`, editingData);
+      await api.patch(`dynamics/columns/${columnId}/`, editingData);
       
       // Kolonları yeniden yükle
       if (selectedPageId) {
@@ -181,8 +194,8 @@ export default function BusinessSettings() {
     }
 
     try {
-      const response = await axios.post(
-        `${API_URL}/tables/${selectedPageId}/columns/`,
+      const response = await api.post(
+        `dynamics/tables/${selectedPageId}/columns/`,
         {
           ...newColumnForm,
           order: (columns.length || 0) + 1
@@ -227,7 +240,7 @@ export default function BusinessSettings() {
     }
 
     try {
-      await axios.delete(`${API_URL}/columns/${columnId}/`);
+      await api.delete(`dynamics/columns/${columnId}/`);
 
       // Kolonları yeniden yükle
       if (selectedPageId) {
@@ -253,11 +266,64 @@ export default function BusinessSettings() {
 
     try {
       const params = selectedPageId ? { table_id: selectedPageId } : {};
-      const response = await axios.get(`${API_URL}/audit-logs/`, { params });
+      const response = await api.get(`dynamics/audit-logs/`, { params });
       setAuditLogs(response.data.results || response.data);
       setShowAuditLog(true);
     } catch (err) {
       setError('Audit logları yüklenemedi: ' + err.message);
+    }
+  };
+
+  // Button picker handlers
+  const openButtonPickerModal = async () => {
+    try {
+      const response = await api.get(
+        `table-buttons/?table_name=${selectedPage.name}`
+      );
+      // Mevcut seçili butonları ayarla
+      const currentButtons = response.data.buttons || [];
+      setSelectedButtons(currentButtons.map(btn => typeof btn === 'string' ? btn : btn.id || btn.action));
+      setShowButtonPickerModal(true);
+    } catch (err) {
+      console.error('Butonlar yüklenemedi:', err);
+      setError('Butonlar yüklenemedi');
+    }
+  };
+
+  const handleButtonToggle = (buttonId) => {
+    setSelectedButtons(prev => {
+      if (prev.includes(buttonId)) {
+        return prev.filter(id => id !== buttonId);
+      } else {
+        return [...prev, buttonId];
+      }
+    });
+  };
+
+  const saveTableButtons = async () => {
+    try {
+      // Seçili butonları button config'e çevir
+      const selectedButtonConfigs = selectedButtons
+        .map(btnId => availableButtons.find(btn => btn.id === btnId))
+        .filter(Boolean);
+
+      // işlemler kolonu güncelle
+      const işlemlerCol = columns.find(col => col.name === 'işlemler');
+      if (işlemlerCol) {
+        await api.patch(`dynamics/columns/${işlemlerCol.id}/`, {
+          button_color: JSON.stringify(selectedButtonConfigs)
+        });
+
+        setSuccessMessage('Butonlar başarıyla güncellendi!');
+        setShowButtonPickerModal(false);
+        fetchColumnsForPage(selectedPageId);
+
+        // Success message'ı kaldır
+        setTimeout(() => setSuccessMessage(''), 3000);
+      }
+    } catch (err) {
+      setError('Butonlar kaydedilirken hata oluştu: ' + err.message);
+      console.error(err);
     }
   };
 
@@ -347,17 +413,32 @@ export default function BusinessSettings() {
           <div className="overflow-x-auto">
             <div className="flex justify-between items-center mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
               <h3 className="text-lg font-semibold text-gray-800">Kolon Yönetimi</h3>
-              <button
-                onClick={() => setShowAddColumnModal(true)}
-                disabled={!isSuperAdmin || !selectedPageId}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition ${
-                  isSuperAdmin && selectedPageId
-                    ? 'bg-green-500 text-white hover:bg-green-600'
-                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                }`}
-              >
-                <Plus size={18} /> Kolon Ekle
-              </button>
+              <div className="flex gap-2">
+                {columns.some(col => col.name === 'işlemler') && (
+                  <button
+                    onClick={openButtonPickerModal}
+                    disabled={!isSuperAdmin || !selectedPageId}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition ${
+                      isSuperAdmin && selectedPageId
+                        ? 'bg-purple-500 text-white hover:bg-purple-600'
+                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <Plus size={18} /> Button Seçimi
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowAddColumnModal(true)}
+                  disabled={!isSuperAdmin || !selectedPageId}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition ${
+                    isSuperAdmin && selectedPageId
+                      ? 'bg-green-500 text-white hover:bg-green-600'
+                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  <Plus size={18} /> Kolon Ekle
+                </button>
+              </div>
             </div>
             <table className="w-full text-sm">
               <thead className="bg-gray-100 border-b-2 border-gray-300">
@@ -693,6 +774,107 @@ export default function BusinessSettings() {
           </div>
         </div>
       )}
+
+      {/* Button Picker Modal */}
+      {showButtonPickerModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl shadow-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-4 mb-4">
+              <h3 className="text-xl font-bold text-gray-900">{selectedPage?.display_name} - Button Seçimi</h3>
+              <button 
+                onClick={() => setShowButtonPickerModal(false)}
+                className="p-1 hover:bg-gray-100 rounded-lg transition"
+              >
+                <X size={24} />
+              </button>
+            </div>
+
+            <div className="mb-6">
+              <p className="text-sm text-gray-600 mb-4">
+                Bu sayfada gösterilecek action button'larını seçiniz. Seçilen butonlar tablo satırlarının sonunda yanyana gösterilecektir.
+              </p>
+
+              {/* Available Buttons Grid */}
+              <div className="space-y-3 max-h-[50vh] overflow-y-auto border rounded-lg p-4 bg-gray-50">
+                {availableButtons.length > 0 ? (
+                  availableButtons.map((button) => (
+                    <label key={button.id} className="flex items-center p-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition">
+                      <input
+                        type="checkbox"
+                        checked={selectedButtons.includes(button.id)}
+                        onChange={() => handleButtonToggle(button.id)}
+                        className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                      />
+                      <div className="ml-3 flex-1">
+                        <p className="font-medium text-gray-900">{button.label}</p>
+                        <p className="text-xs text-gray-500">{button.action}</p>
+                      </div>
+                      <div className={`px-3 py-1 rounded-full text-xs font-medium text-white ${
+                        button.color === 'danger' ? 'bg-red-500' :
+                        button.color === 'success' ? 'bg-green-500' :
+                        button.color === 'warning' ? 'bg-yellow-500' :
+                        button.color === 'info' ? 'bg-blue-500' :
+                        button.color === 'secondary' ? 'bg-gray-500' :
+                        'bg-purple-500'
+                      }`}>
+                        {button.color}
+                      </div>
+                    </label>
+                  ))
+                ) : (
+                  <p className="text-center text-gray-500 py-4">Button yüklenemedi</p>
+                )}
+              </div>
+
+              {/* Seçili Butonların Preview */}
+              {selectedButtons.length > 0 && (
+                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-sm font-medium text-gray-700 mb-2">Preview:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedButtons.map(btnId => {
+                      const btn = availableButtons.find(b => b.id === btnId);
+                      return btn ? (
+                        <div key={btnId} className={`px-3 py-1 rounded text-xs font-medium text-white ${
+                          btn.color === 'danger' ? 'bg-red-500' :
+                          btn.color === 'success' ? 'bg-green-500' :
+                          btn.color === 'warning' ? 'bg-yellow-500' :
+                          btn.color === 'info' ? 'bg-blue-500' :
+                          btn.color === 'secondary' ? 'bg-gray-500' :
+                          'bg-purple-500'
+                        }`}>
+                          {btn.label}
+                        </div>
+                      ) : null;
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 border-t pt-4">
+              <button
+                onClick={() => setShowButtonPickerModal(false)}
+                className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition font-medium"
+              >
+                İptal
+              </button>
+              <button
+                onClick={saveTableButtons}
+                disabled={selectedButtons.length === 0}
+                className={`px-4 py-2 rounded-lg transition font-medium text-white ${
+                  selectedButtons.length > 0
+                    ? 'bg-blue-600 hover:bg-blue-700'
+                    : 'bg-gray-300 cursor-not-allowed'
+                }`}
+              >
+                Kaydet
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
+
 }

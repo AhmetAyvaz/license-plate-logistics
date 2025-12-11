@@ -2,18 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { Trash2, Edit } from 'lucide-react';
 import DataTable from './common/DataTable';
 
+import DynamicActionButtons from './common/DynamicActionButtons';
+import ViewSettings from './common/ViewSettings';
 import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import api from '../api';
 
 export default function WhitelistManagement() {
     const [data, setData] = useState([]);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
 
     // Dinamik kolonları API'den çek (parametreler ekranından)
     const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('whitelist');
 
     // Fallback olarak default kolonları kullan
-    const columns = colsLoading 
+    const allColumns = colsLoading 
         ? [
             { key: 'plate', label: 'Plaka', visible: true, order: 1 },
             { key: 'description', label: 'Açıklama', visible: true, order: 2 },
@@ -29,6 +33,14 @@ export default function WhitelistManagement() {
                 order: col.order
             }))
             .sort((a, b) => a.order - b.order);
+
+    // View settings'e göre kolonları filter et
+    const columns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     const fetchData = async () => {
         try {
@@ -53,15 +65,37 @@ export default function WhitelistManagement() {
 
     const handleAction = async (action, record) => {
         /* Placeholder for update/delete logic */
-        if (action === 'Delete') {
-            if (window.confirm("Bu kaydı silmek istediğinize emin misiniz?")) {
-                try {
-                    await api.delete(`whitelist/${record.id}/`);
-                    fetchData();
-                } catch (e) { console.error(e); }
+        switch(action) {
+            case 'delete':
+            case 'Delete':
+                if (window.confirm("Bu kaydı silmek istediğinize emin misiniz?")) {
+                    try {
+                        await api.delete(`whitelist/${record.id}/`);
+                        fetchData();
+                    } catch (e) { console.error(e); }
+                }
+                break;
+            case 'edit':
+            case 'Update':
+                alert(`Güncelleme modalı açılacak: ${record.plate}`);
+                break;
+            default:
+                console.warn('Unknown action:', action);
+        }
+    };
+
+    const customRenderers = {
+        işlemler: (record) => {
+            // Get buttons from the işlemler column config
+            const işlemlerColumn = dynamicCols.find(col => col.name === 'işlemler');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
             }
-        } else if (action === 'Update') {
-            alert(`Güncelleme modalı açılacak: ${record.plate}`);
+            return null;
         }
     };
 
@@ -72,11 +106,21 @@ export default function WhitelistManagement() {
                 columns={columns}
                 title="Beyaz Liste Yönetimi"
                 actionButtons={actionButtons}
+                customRenderers={customRenderers}
                 onAction={handleAction}
+                onSettingsClick={() => setShowViewSettings(true)}
                 showNewRecordButton={true}
                 onNewRecordClick={() => alert("Yeni kayıt ekleme modalı açılacak.")}
                 onExportPdf={() => alert("PDF İndiriliyor...")}
                 onExportExcel={() => alert("Excel İndiriliyor...")}
+            />
+
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="whitelist"
             />
         </>
     );

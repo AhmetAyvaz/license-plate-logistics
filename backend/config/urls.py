@@ -4,7 +4,8 @@ from rest_framework.routers import DefaultRouter
 from config.views import (
     SystemParameterViewSet, VehicleEntryViewSet, DepotViewSet, WhiteListViewSet,
     DashboardStatsView, PlateReportView, DailyReportView, UserReportView,
-    TableSettingsViewSet, login_view, logout_view, table_config_view
+    TableSettingsViewSet, login_view, logout_view, table_config_view,
+    available_buttons_view, table_buttons_view
 )
 from core.views import UserViewSet, RoleViewSet
 
@@ -28,4 +29,6 @@ urlpatterns = [
     path('api/login/', login_view, name='login'),
     path('api/logout/', logout_view, name='logout'),
     path('api/table-config/', table_config_view, name='table-config'),
+    path('api/available-buttons/', available_buttons_view, name='available-buttons'),
+    path('api/table-buttons/', table_buttons_view, name='table-buttons'),
 ]

@@ -137,7 +137,7 @@ export default function DataTable({
                             {currentItems.map((record) => (
                                 <tr key={record[dataKey]} className="hover:bg-gray-50 transition-colors">
                                     {columns.map(col => (
-                                        <td key={col.key} className="px-6 py-4 whitespace-nowrap text-sm">
+                                        <td key={col.key} className={`px-6 py-4 text-sm ${col.key === 'işlemler' ? '' : 'whitespace-nowrap'}`}>
                                             {customRenderers && customRenderers[col.key]
                                                 ? customRenderers[col.key](record, onAction)
                                                 : (col.key === 'actions'

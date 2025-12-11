@@ -5,6 +5,8 @@ import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
 import Button from './common/Button';
 import DetailsModal from './common/DetailsModal';
+import DynamicActionButtons from './common/DynamicActionButtons';
+import ViewSettings from './common/ViewSettings';
 import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
@@ -15,12 +17,14 @@ export default function AssignmentOperations() {
     const [editingRows, setEditingRows] = useState({});
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
 
     // Dinamik kolonları API'den çek (parametreler ekranından)
     const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('assignment_operations');
 
     // Fallback olarak default kolonları kullan
-    const columns = colsLoading 
+    const allColumns = colsLoading 
         ? DEFAULT_TABLE_CONFIGS['assignment_table'].filter(c => c.visible).sort((a, b) => a.order - b.order)
         : dynamicCols
             .filter(col => col.is_visible !== false)
@@ -31,6 +35,14 @@ export default function AssignmentOperations() {
                 order: col.order
             }))
             .sort((a, b) => a.order - b.order);
+
+    // View settings'e göre kolonları filter et
+    const columns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     const fetchData = async () => {
         try {
@@ -55,34 +67,44 @@ export default function AssignmentOperations() {
     };
 
     const handleAction = async (action, record) => {
-        if (action === 'Depoya Ata') {
-            const depotId = assignedDepots[record.id] || record.assigned_depot;
-            if (!depotId) return alert('Lütfen bir depo seçin.');
+        // Map button actions to actual handlers
+        switch(action) {
+            case 'assign_depot':
+            case 'Depoya Ata':
+                const depotId = assignedDepots[record.id] || record.assigned_depot;
+                if (!depotId) return alert('Lütfen bir depo seçin.');
 
-            try {
-                await entryService.assignDepot(record.id, depotId);
-                alert('Atama başarıyla yapıldı.');
-                setEditingRows(prev => ({ ...prev, [record.id]: false }));
-                fetchData();
-            } catch (error) {
-                console.error("Assignment error:", error);
-                alert("Atama sırasında hata oluştu.");
-            }
-        } else if (action === 'Güncelle') {
-            setEditingRows(prev => ({ ...prev, [record.id]: true }));
-            // Pre-select the current depot in the local state if not already set
-            if (!assignedDepots[record.id] && record.assigned_depot) {
-                setAssignedDepots(prev => ({ ...prev, [record.id]: record.assigned_depot }));
-            }
-        } else if (action === 'Detaylar') {
-            setSelectedRecord(record);
-            setIsDetailsOpen(true);
-        } else if (action === 'YuklemeEmri') {
-            if (record.load_order_pdf) {
-                window.open(record.load_order_pdf, '_blank');
-            } else {
-                alert('Yükleme emri bulunamadı (Henüz oluşturulmamış).');
-            }
+                try {
+                    await entryService.assignDepot(record.id, depotId);
+                    alert('Atama başarıyla yapıldı.');
+                    setEditingRows(prev => ({ ...prev, [record.id]: false }));
+                    fetchData();
+                } catch (error) {
+                    console.error("Assignment error:", error);
+                    alert("Atama sırasında hata oluştu.");
+                }
+                break;
+            case 'edit':
+            case 'Güncelle':
+                setEditingRows(prev => ({ ...prev, [record.id]: true }));
+                if (!assignedDepots[record.id] && record.assigned_depot) {
+                    setAssignedDepots(prev => ({ ...prev, [record.id]: record.assigned_depot }));
+                }
+                break;
+            case 'view':
+            case 'Detaylar':
+                setSelectedRecord(record);
+                setIsDetailsOpen(true);
+                break;
+            case 'YuklemeEmri':
+                if (record.load_order_pdf) {
+                    window.open(record.load_order_pdf, '_blank');
+                } else {
+                    alert('Yükleme emri bulunamadı (Henüz oluşturulmamış).');
+                }
+                break;
+            default:
+                console.warn('Unknown action:', action);
         }
     };
 
@@ -128,6 +150,18 @@ export default function AssignmentOperations() {
         entry_time: (record) => formatTime(record.entry_time),
         assignment_time: (record) => formatTime(record.assignment_time),
         loading_time: (record) => formatTime(record.loading_time),
+        işlemler: (record) => {
+            // Get buttons from the işlemler column config
+            const işlemlerColumn = dynamicCols.find(col => col.name === 'işlemler');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        },
         actions: (record) => {
             const isAssigned = record.assigned_depot && record.assigned_depot !== '';
             const isEditing = editingRows[record.id];
@@ -195,6 +229,7 @@ export default function AssignmentOperations() {
                 actionButtons={[]} // We are using customRenderers for actions
                 customRenderers={customRenderers}
                 onAction={handleAction}
+                onSettingsClick={() => setShowViewSettings(true)}
                 showNewRecordButton={false}
                 onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
                 onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
@@ -205,6 +240,14 @@ export default function AssignmentOperations() {
                 onClose={() => setIsDetailsOpen(false)}
                 record={selectedRecord}
                 depots={depots}
+            />
+
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="assignment_operations"
             />
         </>
     );

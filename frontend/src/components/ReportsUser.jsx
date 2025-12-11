@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { reportService } from '../services/reportService';
 import DataTable from './common/DataTable';
 import ViewSettingsModal from './common/ViewSettingsModal';
+import DynamicActionButtons from './common/DynamicActionButtons';
 import { useTableConfig } from '../hooks/useTableConfig';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import api from '../api';
@@ -57,6 +58,11 @@ export default function ReportsUser() {
         return date.toLocaleString('tr-TR');
     };
 
+    const handleAction = (action, record) => {
+        console.log(`Action: ${action}`, record);
+        alert(`İşlem: ${action}`);
+    };
+
     const customRenderers = {
         timestamp: (record) => formatTime(record.timestamp),
         details: (record) => (
@@ -68,10 +74,25 @@ export default function ReportsUser() {
             <span className="font-medium text-blue-600">
                 {record.action}
             </span>
-        )
+        ),
+        işlemler: (record) => {
+            const işlemlerColumn = configColumns.find(col => col.key === 'işlemler' || col.key === 'actions');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        }
     };
 
     const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+
+    const handleNewRecord = () => {
+        alert("Yeni kullanıcı işlem kaydı oluşturma modalı açılacak.");
+    };
 
     return (
         <div className="space-y-4">
@@ -121,7 +142,9 @@ export default function ReportsUser() {
                 title="Kullanıcı İşlem Raporu"
                 actionButtons={[]}
                 customRenderers={customRenderers}
-                showNewRecordButton={false}
+                onAction={handleAction}
+                showNewRecordButton={true}
+                onNewRecordClick={handleNewRecord}
                 onSettingsClick={() => setIsViewSettingsOpen(true)}
             />
 

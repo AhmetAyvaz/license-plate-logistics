@@ -3,6 +3,7 @@ import { Shield, Edit, Trash2, Eye, EyeOff, X, Info, Check } from 'lucide-react'
 import DataTable from './common/DataTable';
 import Button from './common/Button';
 import ViewSettingsModal from './common/ViewSettingsModal';
+import DynamicActionButtons from './common/DynamicActionButtons';
 import { useTableConfig } from '../hooks/useTableConfig';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import { userService } from '../services/userService';
@@ -141,7 +142,18 @@ export default function UserManagement() {
             <span className={`font-mono ${visiblePasswords.has(record.id) ? 'text-red-500 text-xs font-bold' : 'text-gray-400'}`}>
                 {visiblePasswords.has(record.id) ? '(ENCRYPTED)' : '********'}
             </span>
-        )
+        ),
+        işlemler: (record) => {
+            const işlemlerColumn = configColumns.find(col => col.key === 'işlemler' || col.key === 'actions');
+            if (işlemlerColumn && işlemlerColumn.button_color) {
+                return <DynamicActionButtons 
+                    buttons={işlemlerColumn.button_color} 
+                    record={record} 
+                    onAction={handleAction} 
+                />;
+            }
+            return null;
+        }
     };
 
     const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
