@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Role, UserProfile
+from .models import Role, UserProfile, Message
 
 class RoleSerializer(serializers.ModelSerializer):
     class Meta:
@@ -58,6 +58,8 @@ class UserSerializer(serializers.ModelSerializer):
             
         instance.save()
 
+
+
         # Update Profile fields
         profile = instance.profile
         if 'phone' in profile_data:
@@ -67,3 +69,21 @@ class UserSerializer(serializers.ModelSerializer):
         profile.save()
 
         return instance
+
+
+class MessageSerializer(serializers.ModelSerializer):
+    sender_username = serializers.CharField(source='sender.username', read_only=True)
+    recipient_username = serializers.CharField(source='recipient.username', read_only=True)
+    sender_id = serializers.IntegerField(source='sender.id', read_only=True)
+    recipient_id = serializers.IntegerField(source='recipient.id', read_only=True)
+
+    class Meta:
+        model = Message
+        fields = ['id', 'sender', 'sender_id', 'sender_username', 'recipient', 'recipient_id', 'recipient_username', 
+                  'content', 'is_read', 'sender_deleted', 'recipient_deleted', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'sender_id', 'sender_username', 'recipient_id', 'recipient_username']
+
+    def create(self, validated_data):
+        """Mesaj gönderenin otomatik olarak current user olarak ayarlanması"""
+        validated_data['sender'] = self.context['request'].user
+        return super().create(validated_data)

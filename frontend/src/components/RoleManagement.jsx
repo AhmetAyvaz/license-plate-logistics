@@ -7,6 +7,7 @@ import DynamicActionButtons from './common/DynamicActionButtons';
 import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import { roleService } from '../services/roleService';
+import { userService } from '../services/userService';
 
 const AVAILABLE_PERMISSIONS = [
     { key: 'view_dashboard', label: 'Dashboard Görüntüleme' },
@@ -30,11 +31,13 @@ export default function RoleManagement() {
     const [formData, setFormData] = useState({
         name: '',
         description: '',
-        permissions: []
+        permissions: [],
+        messaging_permissions: {}
     });
     const [editingId, setEditingId] = useState(null);
     const [showViewSettings, setShowViewSettings] = useState(false);
     const [visibleColumns, setVisibleColumns] = useState({});
+    const [allUsers, setAllUsers] = useState([]);
 
     // Dinamik kolonları API'den çek
     const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('role_management');
@@ -62,10 +65,14 @@ export default function RoleManagement() {
 
     const fetchData = async () => {
         try {
-            const rolesData = await roleService.getAll();
+            const [rolesData, usersData] = await Promise.all([
+                roleService.getAll(),
+                userService.getAll()
+            ]);
             setRoles(rolesData);
+            setAllUsers(usersData);
         } catch (error) {
-            console.error("Error fetching roles:", error);
+            console.error("Error fetching data:", error);
         }
     };
 
@@ -274,6 +281,45 @@ export default function RoleManagement() {
                                 </div>
                             </div>
 
+                            {/* Mesajlaşma İzinleri */}
+                            <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                                <label className="block text-sm font-bold text-gray-800 mb-3 uppercase tracking-wide">Mesajlaşma İzinleri</label>
+                                <p className="text-xs text-gray-600 mb-3">Bu rol üyeleri kimleriyle mesajlaşabilir? Boş bırakırsa herkesel mesajlaşabilir.</p>
+                                
+                                <div className="space-y-3 max-h-64 overflow-y-auto">
+                                    {allUsers.map(user => (
+                                        <label key={user.id} className="flex items-center p-2 bg-white border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer transition">
+                                            <input
+                                                type="checkbox"
+                                                checked={
+                                                    formData.messaging_permissions && 
+                                                    formData.messaging_permissions[formData.name] &&
+                                                    formData.messaging_permissions[formData.name].includes(user.id)
+                                                }
+                                                onChange={(e) => {
+                                                    const perms = { ...formData.messaging_permissions };
+                                                    if (!perms[formData.name]) {
+                                                        perms[formData.name] = [];
+                                                    }
+                                                    if (e.target.checked) {
+                                                        if (!perms[formData.name].includes(user.id)) {
+                                                            perms[formData.name].push(user.id);
+                                                        }
+                                                    } else {
+                                                        perms[formData.name] = perms[formData.name].filter(id => id !== user.id);
+                                                    }
+                                                    setFormData({ ...formData, messaging_permissions: perms });
+                                                }}
+                                                className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                                            />
+                                            <span className="ml-2 text-sm text-gray-700 font-medium">
+                                                {user.first_name} {user.last_name} ({user.username})
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+
                             <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
                                 <Button type="button" onClick={() => setIsModalOpen(false)} variant="ghost">İptal</Button>
                                 <Button type="submit" variant="primary">Kaydet</Button>
@@ -285,3 +331,4 @@ export default function RoleManagement() {
         </>
     );
 }
+

@@ -62,6 +62,26 @@ def logout_view(request):
 
 
 @api_view(['GET'])
+def get_current_user(request):
+    """Mevcut kullanıcı bilgisini döner"""
+    if not request.user.is_authenticated:
+        return Response(
+            {'detail': 'Kimlik doğrulaması gerekli'},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
+    
+    user = request.user
+    return Response({
+        'id': user.id,
+        'username': user.username,
+        'email': user.email,
+        'first_name': user.first_name,
+        'last_name': user.last_name,
+        'is_superuser': user.is_superuser,
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
 @permission_classes([AllowAny])
 def table_config_view(request):
     """

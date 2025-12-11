@@ -1,22 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowRightLeft, Bell, MessageSquare } from 'lucide-react';
 import Notifications from './Notifications';
 import Messages from './Messages';
+import { messageService } from '../services/messageService';
 
 export default function Header({ isSidebarOpen, setIsSidebarOpen }) {
     const [showNotifications, setShowNotifications] = useState(false);
     const [showMessages, setShowMessages] = useState(false);
+    const [unreadNotifications, setUnreadNotifications] = useState(false);
+    const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
 
-    // Mock unread states
-    const [unreadNotifications, setUnreadNotifications] = useState(true);
-    const [unreadMessages, setUnreadMessages] = useState(true);
+    // Mesaj sayısını yükle
+    useEffect(() => {
+        const fetchUnreadMessages = async () => {
+            try {
+                const conversations = await messageService.getConversations();
+                const totalUnread = conversations.reduce((sum, conv) => sum + (conv.unread_count || 0), 0);
+                setUnreadMessagesCount(totalUnread);
+            } catch (err) {
+                console.error('Error fetching unread messages:', err);
+            }
+        };
+
+        fetchUnreadMessages();
+        const interval = setInterval(fetchUnreadMessages, 5000); // 5 sn'de bir kontrol et
+        return () => clearInterval(interval);
+    }, []);
 
     const handleMarkNotificationsRead = () => {
         setUnreadNotifications(false);
     };
 
     const handleMarkMessagesRead = () => {
-        setUnreadMessages(false);
+        setUnreadMessagesCount(0);
     };
 
     return (
@@ -66,10 +82,12 @@ export default function Header({ isSidebarOpen, setIsSidebarOpen }) {
                         title="Mesajlaşma"
                     >
                         <MessageSquare size={20} />
-                        {unreadMessages && (
+                        {unreadMessagesCount > 0 && (
                             <>
                                 <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
-                                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full"></span>
+                                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full flex items-center justify-center text-[8px] text-white font-bold">
+                                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+                                </span>
                             </>
                         )}
                     </button>
