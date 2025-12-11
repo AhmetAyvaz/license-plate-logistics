@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import DynamicTable, DynamicColumn, DynamicStatus, DynamicRecord, TableMigrationLog, LookupTable, LookupValue
+from .models import DynamicTable, DynamicColumn, DynamicStatus, DynamicRecord, TableMigrationLog, LookupTable, LookupValue, DynamicAuditLog
 
 
 class LookupValueSerializer(serializers.ModelSerializer):
@@ -65,4 +65,28 @@ class TableMigrationLogSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'table', 'operation', 'affected_column', 'affected_status',
             'old_data', 'new_data', 'performed_by', 'created_at'
+        ]
+
+
+class DynamicAuditLogSerializer(serializers.ModelSerializer):
+    """
+    SuperAdmin işlemlerinin detaylı audit log'u.
+    Kolon silme, güncelleme, visibility değişiklikleri vb. kayıtlanır.
+    """
+    table_name = serializers.CharField(source='table.name', read_only=True)
+    table_display_name = serializers.CharField(source='table.display_name', read_only=True)
+    column_name = serializers.CharField(source='column.name', read_only=True)
+    column_display_name = serializers.CharField(source='column.display_name', read_only=True)
+
+    class Meta:
+        model = DynamicAuditLog
+        fields = [
+            'id', 'table', 'table_name', 'table_display_name',
+            'column', 'column_name', 'column_display_name',
+            'action', 'old_value', 'new_value', 'description',
+            'performed_by', 'ip_address', 'user_agent', 'created_at'
+        ]
+        read_only_fields = [
+            'id', 'old_value', 'new_value', 'performed_by',
+            'ip_address', 'user_agent', 'created_at'
         ]

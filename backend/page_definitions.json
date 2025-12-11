@@ -1,0 +1,525 @@
+{
+  "pages": [
+    {
+      "name": "vehicle_entries",
+      "display_name": "Sisteme Giriş İşlemleri",
+      "description": "Araç giriş işlemlerinin kayıt ve yönetimi",
+      "icon": "entry",
+      "columns": [
+        {
+          "name": "plate",
+          "display_name": "Plaka",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "company",
+          "display_name": "Şirket",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 2,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "transaction_type",
+          "display_name": "İşlem Türü",
+          "data_type": "DROPDOWN",
+          "field_type": "dropdown",
+          "lookup_table": "TransactionType",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 3,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "empty_weight",
+          "display_name": "Boş Ağırlık",
+          "data_type": "FLOAT",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 4,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "full_weight",
+          "display_name": "Dolu Ağırlık",
+          "data_type": "FLOAT",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 5,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "net_weight",
+          "display_name": "Net Ağırlık",
+          "data_type": "FLOAT",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 6,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "status",
+          "display_name": "Statü",
+          "data_type": "STATUS",
+          "field_type": "dropdown",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 7,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "assigned_depot",
+          "display_name": "Atanan Depo",
+          "data_type": "DROPDOWN",
+          "field_type": "dropdown",
+          "lookup_table": "Depot",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 8,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "entry_time",
+          "display_name": "Giriş Saati",
+          "data_type": "DATETIME",
+          "field_type": "date",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 9,
+          "is_searchable": false,
+          "is_sortable": true
+        }
+      ]
+    },
+    {
+      "name": "assignment_operations",
+      "display_name": "Atama İşlemleri",
+      "description": "Depo atama ve atama işlemlerinin yönetimi",
+      "icon": "assignment",
+      "columns": [
+        {
+          "name": "plate",
+          "display_name": "Plaka",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "status",
+          "display_name": "Durum",
+          "data_type": "STATUS",
+          "field_type": "dropdown",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 2,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "depot",
+          "display_name": "Depo",
+          "data_type": "DROPDOWN",
+          "field_type": "dropdown",
+          "lookup_table": "Depot",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 3,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "assignment_time",
+          "display_name": "Atama Saati",
+          "data_type": "DATETIME",
+          "field_type": "date",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 4,
+          "is_searchable": false,
+          "is_sortable": true
+        }
+      ]
+    },
+    {
+      "name": "loading_operations",
+      "display_name": "Yükleme İşlemleri",
+      "description": "Araç yükleme ve sevkiyat işlemlerinin yönetimi",
+      "icon": "loading",
+      "columns": [
+        {
+          "name": "plate",
+          "display_name": "Plaka",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "depot",
+          "display_name": "Depo",
+          "data_type": "DROPDOWN",
+          "field_type": "dropdown",
+          "lookup_table": "Depot",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 2,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "status",
+          "display_name": "Durum",
+          "data_type": "STATUS",
+          "field_type": "dropdown",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 3,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "completion_time",
+          "display_name": "Tamamlanma Saati",
+          "data_type": "DATETIME",
+          "field_type": "date",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 4,
+          "is_searchable": false,
+          "is_sortable": true
+        }
+      ]
+    },
+    {
+      "name": "whitelist",
+      "display_name": "Beyaz Liste Yönetimi",
+      "description": "Plaka beyaz listesi ve izin kontrolleri",
+      "icon": "whitelist",
+      "columns": [
+        {
+          "name": "plate",
+          "display_name": "Plaka",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "valid_until",
+          "display_name": "Geçerli Olduğu Tarih",
+          "data_type": "DATE",
+          "field_type": "date",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 2,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "description",
+          "display_name": "Açıklama",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 3,
+          "is_searchable": true,
+          "is_sortable": false
+        }
+      ]
+    },
+    {
+      "name": "reports_vehicle",
+      "display_name": "Plaka Bazlı Rapor",
+      "description": "Araçlar hakkında detaylı raporlar",
+      "icon": "report",
+      "columns": [
+        {
+          "name": "plate",
+          "display_name": "Plaka",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "total_weight",
+          "display_name": "Toplam Ağırlık",
+          "data_type": "FLOAT",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 2,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "entry_date",
+          "display_name": "Giriş Tarihi",
+          "data_type": "DATE",
+          "field_type": "date",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 3,
+          "is_searchable": false,
+          "is_sortable": true
+        }
+      ]
+    },
+    {
+      "name": "reports_user",
+      "display_name": "Kullanıcı Bazlı Rapor",
+      "description": "Kullanıcı işlemleri raporları",
+      "icon": "user_report",
+      "columns": [
+        {
+          "name": "username",
+          "display_name": "Kullanıcı Adı",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "action_count",
+          "display_name": "İşlem Sayısı",
+          "data_type": "INTEGER",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 2,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "last_action",
+          "display_name": "Son İşlem Tarihi",
+          "data_type": "DATETIME",
+          "field_type": "date",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 3,
+          "is_searchable": false,
+          "is_sortable": true
+        }
+      ]
+    },
+    {
+      "name": "reports_operation",
+      "display_name": "Günlük Operasyon Raporu",
+      "description": "Günlük tüm operasyonların özeti",
+      "icon": "operation_report",
+      "columns": [
+        {
+          "name": "date",
+          "display_name": "Tarih",
+          "data_type": "DATE",
+          "field_type": "date",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 1,
+          "is_searchable": false,
+          "is_sortable": true
+        },
+        {
+          "name": "total_entries",
+          "display_name": "Toplam Giriş",
+          "data_type": "INTEGER",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 2,
+          "is_searchable": false,
+          "is_sortable": false
+        },
+        {
+          "name": "total_assignments",
+          "display_name": "Toplam Atama",
+          "data_type": "INTEGER",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 3,
+          "is_searchable": false,
+          "is_sortable": false
+        },
+        {
+          "name": "total_loaded",
+          "display_name": "Toplam Yükleme",
+          "data_type": "INTEGER",
+          "field_type": "number",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": false,
+          "order": 4,
+          "is_searchable": false,
+          "is_sortable": false
+        }
+      ]
+    },
+    {
+      "name": "user_management",
+      "display_name": "Kullanıcı Yönetimi",
+      "description": "Sistem kullanıcılarının yönetimi",
+      "icon": "users",
+      "columns": [
+        {
+          "name": "username",
+          "display_name": "Kullanıcı Adı",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "email",
+          "display_name": "E-posta",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 2,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "role",
+          "display_name": "Rol",
+          "data_type": "DROPDOWN",
+          "field_type": "dropdown",
+          "lookup_table": "Role",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 3,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "is_active",
+          "display_name": "Aktif",
+          "data_type": "BOOLEAN",
+          "field_type": "checkbox",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 4,
+          "is_searchable": false,
+          "is_sortable": true
+        }
+      ]
+    },
+    {
+      "name": "role_management",
+      "display_name": "Rol Yönetimi",
+      "description": "Sistem rolleri ve izinleri",
+      "icon": "roles",
+      "columns": [
+        {
+          "name": "name",
+          "display_name": "Rol Adı",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": true,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 1,
+          "is_searchable": true,
+          "is_sortable": true
+        },
+        {
+          "name": "description",
+          "display_name": "Açıklama",
+          "data_type": "TEXT",
+          "field_type": "text",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 2,
+          "is_searchable": true,
+          "is_sortable": false
+        },
+        {
+          "name": "permissions",
+          "display_name": "İzinler",
+          "data_type": "JSON",
+          "field_type": "text",
+          "is_required": false,
+          "is_visible": true,
+          "is_editable": true,
+          "order": 3,
+          "is_searchable": false,
+          "is_sortable": false
+        }
+      ]
+    }
+  ]
+}

@@ -184,3 +184,50 @@ class TableMigrationLog(models.Model):
 
     def __str__(self):
         return f"{self.table.name} - {self.operation}"
+
+
+class DynamicAuditLog(models.Model):
+    """
+    SuperAdmin tarafından yapılan tüm parametre değişikliklerinin tarihçesi.
+    Kolon silme, kolon güncelleme, visibility değişiklikleri vb. loglanır.
+    Veriler geri dönüş için saklanır.
+    """
+    ACTION_CHOICES = [
+        ('COLUMN_CREATE', 'Kolon Oluşturma'),
+        ('COLUMN_UPDATE', 'Kolon Güncelleme'),
+        ('COLUMN_DELETE', 'Kolon Silme'),
+        ('COLUMN_VISIBILITY_TOGGLE', 'Kolon Görünürlük Değişimi'),
+        ('TABLE_CREATE', 'Tablo Oluşturma'),
+        ('TABLE_UPDATE', 'Tablo Güncelleme'),
+        ('TABLE_DELETE', 'Tablo Silme'),
+        ('COLUMN_RESTORE', 'Kolon Geri Yükleme'),
+    ]
+
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='audit_logs', null=True, blank=True)
+    column = models.ForeignKey(DynamicColumn, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
+    action = models.CharField(max_length=50, choices=ACTION_CHOICES, help_text="Gerçekleştirilen işlem")
+    
+    # İşlem detayları
+    old_value = models.JSONField(null=True, blank=True, help_text="Değişiklik öncesi veri")
+    new_value = models.JSONField(null=True, blank=True, help_text="Değişiklik sonrası veri")
+    description = models.TextField(blank=True, help_text="İşlem açıklaması")
+    
+    # Metadata
+    performed_by = models.CharField(max_length=100, help_text="İşlemi yapan kullanıcı (SuperAdmin)")
+    ip_address = models.CharField(max_length=50, blank=True, help_text="İşlemi yapan IP adresi")
+    user_agent = models.TextField(blank=True, help_text="Tarayıcı bilgisi")
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Dinamik Audit Kaydı"
+        verbose_name_plural = "Dinamik Audit Kayıtları"
+        indexes = [
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['table', '-created_at']),
+            models.Index(fields=['column', '-created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.action} - {self.performed_by} - {self.created_at}"

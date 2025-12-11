@@ -1,780 +1,474 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit2, Save, X, AlertCircle, ChevronDown } from 'lucide-react';
-import { dynamicsAPI } from '../services/dynamicsService';
+import { Plus, Trash2, Edit2, Save, X, AlertCircle, ChevronDown, Eye, EyeOff, History } from 'lucide-react';
+import axios from 'axios';
 import configService from '../services/configService';
 
+const API_URL = 'http://localhost:8000/api/dynamics';
+
 export default function BusinessSettings() {
-  const [tables, setTables] = useState([]);
-  const [selectedTable, setSelectedTable] = useState(null);
+  // Sayfa ve kolon yönetimi
+  const [pages, setPages] = useState([]);
+  const [selectedPageId, setSelectedPageId] = useState(null);
+  const [selectedPage, setSelectedPage] = useState(null);
   const [columns, setColumns] = useState([]);
-  const [lookupTables, setLookupTables] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expandedSection, setExpandedSection] = useState('columns');
+  const [successMessage, setSuccessMessage] = useState('');
+  
+  // Modal ve form durumları
+  const [editingColumnId, setEditingColumnId] = useState(null);
+  const [editingData, setEditingData] = useState({});
+  const [showAuditLog, setShowAuditLog] = useState(false);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
-  // Modal states
-  const [showColumnModal, setShowColumnModal] = useState(false);
-  const [showLookupModal, setShowLookupModal] = useState(false);
-  const [showLookupValueModal, setShowLookupValueModal] = useState(false);
-  const [editingColumn, setEditingColumn] = useState(null);
-  const [editingLookup, setEditingLookup] = useState(null);
-  const [selectedLookupTable, setSelectedLookupTable] = useState(null);
-
-  // Form states
-  const [columnForm, setColumnForm] = useState({
-    name: '',
-    display_name: '',
-    data_type: 'TEXT',
-    field_type: 'text',
-    is_required: false,
-    is_visible: true,
-    is_editable: true,
-    is_searchable: true,
-    is_sortable: true,
-    order: 0,
-    lookup_table: null,
-    button_action: '',
-    button_label: '',
-    button_color: '',
-  });
-
-  const [lookupForm, setLookupForm] = useState({
-    name: '',
-    display_name: '',
-    description: '',
-  });
-
-  const [lookupValueForm, setLookupValueForm] = useState({
-    value: '',
-    label: '',
-    code: '',
-    color: '#cccccc',
-    order: 0,
-  });
-
-  // Fetch tables on mount
+  // SuperAdmin kontrolü
   useEffect(() => {
-    fetchTables();
+    checkSuperAdminStatus();
   }, []);
 
-  // Fetch columns and lookup tables when selected table changes
-  useEffect(() => {
-    if (selectedTable) {
-      fetchColumns();
-      fetchLookupTables();
+  const checkSuperAdminStatus = async () => {
+    try {
+      // Kullanıcının grup bilgisini kontrol et - backend'den gelecek
+      // Şimdilik basit bir kontrol - gerçek uygulamada kullanıcı bilgisinden al
+      const response = await axios.get(`${API_URL}/audit-logs/summary/`);
+      setIsSuperAdmin(true); // Eğer endpoint erişilebiliyse SuperAdmin'dir
+    } catch (err) {
+      setIsSuperAdmin(false);
     }
-  }, [selectedTable]);
+  };
 
-  const fetchTables = async () => {
+  // Sayfaları yükle
+  useEffect(() => {
+    fetchPages();
+  }, []);
+
+  const fetchPages = async () => {
     try {
       setLoading(true);
-      const response = await dynamicsAPI.getTables();
-      setTables(response.data.results || response.data);
-      if (response.data.results?.length > 0 || response.data.length > 0) {
-        const firstTable = response.data.results?.[0] || response.data[0];
-        setSelectedTable(firstTable.id);
-      }
+      setError('');
+      const response = await axios.get(`${API_URL}/tables/`);
+      setPages(response.data);
     } catch (err) {
-      setError('Tablolar yüklenemedi: ' + err.message);
+      setError('Sayfalar yüklenemedi: ' + err.message);
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchColumns = async () => {
+  // Sayfa seçildiğinde kolonları yükle
+  useEffect(() => {
+    if (selectedPageId) {
+      fetchColumnsForPage(selectedPageId);
+    }
+  }, [selectedPageId]);
+
+  const fetchColumnsForPage = async (tableId) => {
     try {
-      const response = await dynamicsAPI.getTableColumns(selectedTable);
-      setColumns(response.data || []);
+      setLoading(true);
+      const response = await axios.get(`${API_URL}/tables/${tableId}/`);
+      setSelectedPage(response.data);
+      setColumns(response.data.columns || []);
+      setError('');
     } catch (err) {
-      console.error('Kolonlar yüklenemedi:', err);
-      setColumns([]);
+      setError('Kolonlar yüklenemedi: ' + err.message);
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const fetchLookupTables = async () => {
-    try {
-      const response = await dynamicsAPI.getTables();
-      const currentTable = response.data.results?.find(t => t.id === selectedTable) || 
-                          response.data.find(t => t.id === selectedTable);
-      setLookupTables(currentTable?.lookup_tables || []);
-    } catch (err) {
-      console.error('Lookup tablolar yüklenemedi:', err);
-      setLookupTables([]);
+  // Kolon görünürlüğü aç/kapat
+  const toggleColumnVisibility = async (columnId, currentVisibility) => {
+    if (!isSuperAdmin) {
+      setError('Parametreleri değiştirmek için SuperAdmin olmanız gerekir');
+      return;
     }
-  };
 
-  // Column operations
-  const handleAddColumn = async (e) => {
-    e.preventDefault();
     try {
-      const newColumn = {
-        ...columnForm,
-        table: selectedTable,
-      };
-      await dynamicsAPI.createColumn(newColumn);
-      setShowColumnModal(false);
-      resetColumnForm();
-      fetchColumns();
-      
-      // Notify all operation pages to refresh their columns
-      configService.notifyColumnChange('entry_table');
-      configService.notifyColumnChange('assignment_table');
-      configService.notifyColumnChange('loading_table');
-      
-      setError(''); // Hata mesajını temizle
-    } catch (err) {
-      const errorMessage = err.response?.data?.detail || 
-                          (typeof err.response?.data === 'object' 
-                            ? JSON.stringify(err.response.data) 
-                            : err.message);
-      setError('Kolon eklenemedi: ' + errorMessage);
-    }
-  };
+      const response = await axios.patch(
+        `${API_URL}/columns/${columnId}/toggle_visibility/`,
+        { is_visible: !currentVisibility }
+      );
 
-  const handleUpdateColumn = async (e) => {
-    e.preventDefault();
-    try {
-      await dynamicsAPI.updateColumn(editingColumn.id, columnForm);
-      setShowColumnModal(false);
-      setEditingColumn(null);
-      resetColumnForm();
-      fetchColumns();
-      
-      // Notify all operation pages to refresh their columns
-      configService.notifyColumnChange('entry_table');
-      configService.notifyColumnChange('assignment_table');
-      configService.notifyColumnChange('loading_table');
-      
-      setError(''); // Hata mesajını temizle
-    } catch (err) {
-      const errorMessage = err.response?.data?.detail || 
-                          (typeof err.response?.data === 'object' 
-                            ? JSON.stringify(err.response.data) 
-                            : err.message);
-      setError('Kolon güncellenemedi: ' + errorMessage);
-    }
-  };
-
-  const handleDeleteColumn = async (columnId) => {
-    if (confirm('Bu kolonu silmek istediğinize emin misiniz?')) {
-      try {
-        await dynamicsAPI.deleteColumn(columnId);
-        fetchColumns();
-        
-        // Notify all operation pages to refresh their columns
-        configService.notifyColumnChange('entry_table');
-        configService.notifyColumnChange('assignment_table');
-        configService.notifyColumnChange('loading_table');
-        
-        setError(''); // Hata mesajını temizle
-      } catch (err) {
-        const errorMessage = err.response?.data?.detail || 
-                            (typeof err.response?.data === 'object' 
-                              ? JSON.stringify(err.response.data) 
-                              : err.message);
-        setError('Kolon silinemedi: ' + errorMessage);
+      // Kolonları yeniden yükle
+      if (selectedPageId) {
+        fetchColumnsForPage(selectedPageId);
       }
-    }
-  };
 
-  const editColumn = (col) => {
-    setEditingColumn(col);
-    setColumnForm({
-      name: col.name,
-      display_name: col.display_name,
-      data_type: col.data_type,
-      field_type: col.field_type,
-      is_required: col.is_required,
-      is_visible: col.is_visible,
-      is_editable: col.is_editable,
-      is_searchable: col.is_searchable,
-      is_sortable: col.is_sortable,
-      order: col.order,
-      lookup_table: col.lookup_table?.id || null,
-      button_action: col.button_action || '',
-      button_label: col.button_label || '',
-      button_color: col.button_color || '',
-    });
-    setShowColumnModal(true);
-  };
+      setSuccessMessage('Kolon görünürlüğü başarıyla değiştirildi');
+      setTimeout(() => setSuccessMessage(''), 3000);
 
-  const resetColumnForm = () => {
-    setColumnForm({
-      name: '',
-      display_name: '',
-      data_type: 'TEXT',
-      field_type: 'text',
-      is_required: false,
-      is_visible: true,
-      is_editable: true,
-      is_searchable: true,
-      is_sortable: true,
-      order: 0,
-      lookup_table: null,
-      button_action: '',
-      button_label: '',
-      button_color: '',
-    });
-  };
-
-  // Lookup operations
-  const handleAddLookup = async (e) => {
-    e.preventDefault();
-    try {
-      const newLookup = {
-        ...lookupForm,
-        table: selectedTable,
-      };
-      await dynamicsAPI.createLookupTable(newLookup);
-      setShowLookupModal(false);
-      setLookupForm({ name: '', display_name: '', description: '' });
-      fetchLookupTables();
+      // Diğer sayfalara bildir
+      configService.notifyColumnChange();
     } catch (err) {
-      setError('Lookup tablosu eklenemedi: ' + err.message);
+      setError('Görünürlük değiştirilemedi: ' + err.message);
     }
   };
 
-  const handleDeleteLookup = async (lookupId) => {
-    if (confirm('Bu lookup tablosunu silmek istediğinize emin misiniz?')) {
-      try {
-        await dynamicsAPI.deleteLookupTable(lookupId);
-        fetchLookupTables();
-        if (selectedLookupTable?.id === lookupId) {
-          setSelectedLookupTable(null);
-        }
-        setError('');
-      } catch (err) {
-        const errorMessage = err.response?.data?.detail || 
-                            (typeof err.response?.data === 'object' 
-                              ? JSON.stringify(err.response.data) 
-                              : err.message);
-        setError('Lookup tablosu silinemedi: ' + errorMessage);
-      }
+  // Kolon düzenlemeye başla
+  const startEditColumn = (column) => {
+    if (!isSuperAdmin) {
+      setError('Parametreleri değiştirmek için SuperAdmin olmanız gerekir');
+      return;
     }
+    setEditingColumnId(column.id);
+    setEditingData({ ...column });
   };
 
-  const handleAddLookupValue = async (e) => {
-    e.preventDefault();
+  // Kolon özelliklerini güncelle
+  const saveColumnEdit = async (columnId) => {
+    if (!isSuperAdmin) {
+      setError('Parametreleri değiştirmek için SuperAdmin olmanız gerekir');
+      return;
+    }
+
     try {
-      const newValue = {
-        ...lookupValueForm,
-        lookup_table: selectedLookupTable.id,
-      };
-      await dynamicsAPI.createLookupValue(newValue);
-      setShowLookupValueModal(false);
-      setLookupValueForm({ value: '', label: '', code: '', color: '#cccccc', order: 0 });
-      fetchLookupTables();
-    } catch (err) {
-      setError('Lookup değeri eklenemedi: ' + err.message);
-    }
-  };
-
-  const handleDeleteLookupValue = async (valueId) => {
-    if (confirm('Bu değeri silmek istediğinize emin misiniz?')) {
-      try {
-        await dynamicsAPI.deleteLookupValue(valueId);
-        fetchLookupTables();
-      } catch (err) {
-        setError('Lookup değeri silinemedi: ' + err.message);
+      await axios.patch(`${API_URL}/columns/${columnId}/`, editingData);
+      
+      // Kolonları yeniden yükle
+      if (selectedPageId) {
+        fetchColumnsForPage(selectedPageId);
       }
+
+      setEditingColumnId(null);
+      setSuccessMessage('Kolon başarıyla güncellendi');
+      setTimeout(() => setSuccessMessage(''), 3000);
+
+      // Diğer sayfalara bildir
+      configService.notifyColumnChange();
+    } catch (err) {
+      setError('Kolon güncellenemedi: ' + err.message);
     }
   };
 
-  if (loading) return <div className="p-8 text-center">Yükleniyor...</div>;
+  // Kolon sil (veritabanından tamamen)
+  const deleteColumn = async (columnId) => {
+    if (!isSuperAdmin) {
+      setError('Parametreleri değiştirmek için SuperAdmin olmanız gerekir');
+      return;
+    }
+
+    if (!window.confirm('Bu kolon tamamen silinecek ve tüm veriler kaybolacak. Emin misiniz?')) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API_URL}/columns/${columnId}/`);
+
+      // Kolonları yeniden yükle
+      if (selectedPageId) {
+        fetchColumnsForPage(selectedPageId);
+      }
+
+      setSuccessMessage('Kolon başarıyla silindi');
+      setTimeout(() => setSuccessMessage(''), 3000);
+
+      // Diğer sayfalara bildir
+      configService.notifyColumnChange();
+    } catch (err) {
+      setError('Kolon silinemedi: ' + err.message);
+    }
+  };
+
+  // Audit loglarını yükle
+  const fetchAuditLogs = async () => {
+    if (!isSuperAdmin) {
+      setError('Sadece SuperAdmin audit loglarını görebilir');
+      return;
+    }
+
+    try {
+      const params = selectedPageId ? { table_id: selectedPageId } : {};
+      const response = await axios.get(`${API_URL}/audit-logs/`, { params });
+      setAuditLogs(response.data.results || response.data);
+      setShowAuditLog(true);
+    } catch (err) {
+      setError('Audit logları yüklenemedi: ' + err.message);
+    }
+  };
+
+  if (loading && !selectedPage) {
+    return <div className="flex justify-center items-center h-96"><p>Yükleniyor...</p></div>;
+  }
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+        <div className="flex gap-3">
+          <AlertCircle className="text-red-600 flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-red-800">Erişim Reddedildi</h3>
+            <p className="text-red-700 mt-1">
+              Parametreleri değiştirmek için SuperAdmin yetkilerine ihtiyacınız vardır.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-8 bg-gray-50 min-h-screen">
-      <h1 className="text-3xl font-bold mb-6">İşletme Ayarları</h1>
+    <div className="space-y-6 max-w-6xl">
+      {/* Başlık */}
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold text-gray-900">Sayfa Parametreleri</h1>
+        <button
+          onClick={fetchAuditLogs}
+          className="flex gap-2 items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition"
+        >
+          <History size={18} />
+          Tarihçe
+        </button>
+      </div>
 
+      {/* Hata Mesajı */}
       {error && (
-        <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded flex items-start gap-2">
-          <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex gap-3">
+          <AlertCircle className="text-red-600 flex-shrink-0" />
           <div>
-            <p className="font-semibold">Hata</p>
-            <p>{error}</p>
+            <p className="font-semibold text-red-800">Hata</p>
+            <p className="text-red-700 text-sm">{error}</p>
           </div>
         </div>
       )}
 
-      {/* Table Selection */}
-      <div className="mb-6 bg-white rounded-lg shadow p-4">
+      {/* Başarı Mesajı */}
+      {successMessage && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex gap-3">
+          <div className="w-4 h-4 rounded-full bg-green-600 mt-0.5" />
+          <p className="text-green-700">{successMessage}</p>
+        </div>
+      )}
+
+      {/* Sayfa Seçimi */}
+      <div className="bg-white rounded-lg shadow p-6">
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Tablo Seçin
+          Sayfa Seçiniz
         </label>
         <select
-          value={selectedTable || ''}
-          onChange={(e) => setSelectedTable(parseInt(e.target.value))}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          value={selectedPageId || ''}
+          onChange={(e) => setSelectedPageId(e.target.value ? parseInt(e.target.value) : null)}
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         >
-          <option value="">Tablo Seçiniz</option>
-          {tables.map((table) => (
-            <option key={table.id} value={table.id}>
-              {table.display_name}
+          <option value="">-- Bir sayfa seçin --</option>
+          {pages.map((page) => (
+            <option key={page.id} value={page.id}>
+              {page.display_name}
             </option>
           ))}
         </select>
       </div>
 
-      {selectedTable && (
-        <div className="space-y-6">
-          {/* Columns Section */}
-          <div className="bg-white rounded-lg shadow">
-            <button
-              onClick={() => setExpandedSection(expandedSection === 'columns' ? null : 'columns')}
-              className="w-full px-6 py-4 flex justify-between items-center border-b hover:bg-gray-50"
-            >
-              <h2 className="text-xl font-bold">Tablo Kolonları</h2>
-              <ChevronDown className={`w-5 h-5 transition-transform ${expandedSection === 'columns' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {expandedSection === 'columns' && (
-              <div className="p-6">
-                <button
-                  onClick={() => {
-                    setEditingColumn(null);
-                    resetColumnForm();
-                    setShowColumnModal(true);
-                  }}
-                  className="mb-4 px-4 py-2 bg-blue-500 text-white rounded-lg flex items-center gap-2 hover:bg-blue-600"
-                >
-                  <Plus className="w-4 h-4" />
-                  Kolon Ekle
-                </button>
-
-                <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {columns.map((col) => (
-                    <div key={col.id} className="bg-gray-50 p-4 rounded-lg flex justify-between items-start border border-gray-200">
-                      <div className="flex-1">
-                        <p className="font-semibold">{col.display_name}</p>
-                        <p className="text-sm text-gray-600">{col.name}</p>
-                        <p className="text-xs text-gray-500 mt-1">
-                          Tip: {col.data_type} | Alan: {col.field_type}
-                        </p>
-                        <div className="flex gap-2 mt-2 flex-wrap">
-                          {col.is_required && <span className="text-xs bg-red-200 text-red-800 px-2 py-1 rounded">Zorunlu</span>}
-                          {col.is_searchable && <span className="text-xs bg-blue-200 text-blue-800 px-2 py-1 rounded">Aranabilir</span>}
-                          {col.is_sortable && <span className="text-xs bg-green-200 text-green-800 px-2 py-1 rounded">Sıralanabilir</span>}
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => editColumn(col)}
-                          className="p-2 text-blue-500 hover:bg-blue-100 rounded"
-                          title="Düzenle"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteColumn(col.id)}
-                          className="p-2 text-red-500 hover:bg-red-100 rounded"
-                          title="Sil"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {columns.length === 0 && (
-                    <p className="text-center text-gray-500 py-4">Henüz kolon eklenmedi</p>
-                  )}
-                </div>
-              </div>
+      {/* Seçili Sayfa İçeriği */}
+      {selectedPage && (
+        <div className="bg-white rounded-lg shadow p-6 space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">{selectedPage.display_name}</h2>
+            {selectedPage.description && (
+              <p className="text-gray-600 text-sm mt-1">{selectedPage.description}</p>
             )}
           </div>
 
-          {/* Lookup Tables Section */}
-          <div className="bg-white rounded-lg shadow">
-            <button
-              onClick={() => setExpandedSection(expandedSection === 'lookups' ? null : 'lookups')}
-              className="w-full px-6 py-4 flex justify-between items-center border-b hover:bg-gray-50"
-            >
-              <h2 className="text-xl font-bold">Dropdown Listeleri</h2>
-              <ChevronDown className={`w-5 h-5 transition-transform ${expandedSection === 'lookups' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {expandedSection === 'lookups' && (
-              <div className="p-6">
-                <button
-                  onClick={() => {
-                    setEditingLookup(null);
-                    setLookupForm({ name: '', display_name: '', description: '' });
-                    setShowLookupModal(true);
-                  }}
-                  className="mb-4 px-4 py-2 bg-green-500 text-white rounded-lg flex items-center gap-2 hover:bg-green-600"
-                >
-                  <Plus className="w-4 h-4" />
-                  Dropdown Listesi Ekle
-                </button>
-
-                <div className="space-y-4">
-                  {lookupTables.map((lookup) => (
-                    <div key={lookup.id} className="bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="p-4 flex justify-between items-start cursor-pointer hover:bg-gray-100">
-                        <div className="flex-1">
-                          <p className="font-semibold">{lookup.display_name}</p>
-                          <p className="text-sm text-gray-600">{lookup.name}</p>
-                          {lookup.description && (
-                            <p className="text-xs text-gray-500 mt-1">{lookup.description}</p>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => setSelectedLookupTable(selectedLookupTable?.id === lookup.id ? null : lookup)}
-                            className="p-2 text-blue-500 hover:bg-blue-100 rounded"
-                            title="Değerler"
-                          >
-                            <ChevronDown className={`w-4 h-4 transition-transform ${selectedLookupTable?.id === lookup.id ? 'rotate-180' : ''}`} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteLookup(lookup.id)}
-                            className="p-2 text-red-500 hover:bg-red-100 rounded"
-                            title="Sil"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {selectedLookupTable?.id === lookup.id && (
-                        <div className="bg-white border-t p-4">
-                          <button
-                            onClick={() => {
-                              setSelectedLookupTable(lookup);
-                              setLookupValueForm({ value: '', label: '', code: '', color: '#cccccc', order: 0 });
-                              setShowLookupValueModal(true);
-                            }}
-                            className="mb-3 px-3 py-2 bg-blue-400 text-white text-sm rounded flex items-center gap-2 hover:bg-blue-500"
-                          >
-                            <Plus className="w-3 h-3" />
-                            Değer Ekle
-                          </button>
-
-                          <div className="space-y-2 max-h-48 overflow-y-auto">
-                            {lookup.values?.map((val) => (
-                              <div key={val.id} className="flex items-center justify-between p-2 bg-gray-50 rounded text-sm">
-                                <div className="flex items-center gap-2 flex-1">
-                                  {val.color && (
-                                    <div
-                                      className="w-4 h-4 rounded"
-                                      style={{ backgroundColor: val.color }}
-                                    />
-                                  )}
-                                  <span className="font-medium">{val.label}</span>
-                                  <span className="text-xs text-gray-500">({val.value})</span>
-                                </div>
-                                <button
-                                  onClick={() => handleDeleteLookupValue(val.id)}
-                                  className="p-1 text-red-500 hover:bg-red-100 rounded"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              </div>
-                            ))}
-                            {!lookup.values?.length && (
-                              <p className="text-center text-gray-500 py-2 text-xs">Değer eklenmedi</p>
-                            )}
-                          </div>
-                        </div>
+          {/* Kolonlar Tablosu */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-100 border-b-2 border-gray-300">
+                <tr>
+                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Kolon Adı</th>
+                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Türü</th>
+                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Zorunlu</th>
+                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Düzenlenebilir</th>
+                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Sıra</th>
+                  <th className="px-4 py-2 text-center font-semibold text-gray-700">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody>
+                {columns
+                  .sort((a, b) => a.order - b.order)
+                  .map((column) => (
+                    <tr key={column.id} className={`border-b ${!column.is_visible ? 'bg-gray-50' : ''}`}>
+                      {editingColumnId === column.id ? (
+                        // Düzenleme Modu
+                        <>
+                          <td className="px-4 py-2">
+                            <input
+                              type="text"
+                              value={editingData.display_name}
+                              onChange={(e) =>
+                                setEditingData({ ...editingData, display_name: e.target.value })
+                              }
+                              className="w-full px-2 py-1 border border-gray-300 rounded"
+                            />
+                          </td>
+                          <td className="px-4 py-2">
+                            <select
+                              value={editingData.data_type}
+                              onChange={(e) =>
+                                setEditingData({ ...editingData, data_type: e.target.value })
+                              }
+                              className="w-full px-2 py-1 border border-gray-300 rounded"
+                            >
+                              <option value="TEXT">Metin</option>
+                              <option value="INTEGER">Sayı</option>
+                              <option value="FLOAT">Ondalık</option>
+                              <option value="DATE">Tarih</option>
+                              <option value="DATETIME">Tarih Saat</option>
+                              <option value="BOOLEAN">Evet/Hayır</option>
+                              <option value="STATUS">Statü</option>
+                              <option value="DROPDOWN">Açılır Liste</option>
+                            </select>
+                          </td>
+                          <td className="px-4 py-2">
+                            <input
+                              type="checkbox"
+                              checked={editingData.is_required}
+                              onChange={(e) =>
+                                setEditingData({ ...editingData, is_required: e.target.checked })
+                              }
+                              className="rounded"
+                            />
+                          </td>
+                          <td className="px-4 py-2">
+                            <input
+                              type="checkbox"
+                              checked={editingData.is_editable}
+                              onChange={(e) =>
+                                setEditingData({ ...editingData, is_editable: e.target.checked })
+                              }
+                              className="rounded"
+                            />
+                          </td>
+                          <td className="px-4 py-2">
+                            <input
+                              type="number"
+                              value={editingData.order}
+                              onChange={(e) =>
+                                setEditingData({ ...editingData, order: parseInt(e.target.value) })
+                              }
+                              className="w-20 px-2 py-1 border border-gray-300 rounded"
+                            />
+                          </td>
+                          <td className="px-4 py-2 text-center flex gap-2 justify-center">
+                            <button
+                              onClick={() => saveColumnEdit(column.id)}
+                              className="p-1 bg-green-500 text-white rounded hover:bg-green-600"
+                              title="Kaydet"
+                            >
+                              <Save size={16} />
+                            </button>
+                            <button
+                              onClick={() => setEditingColumnId(null)}
+                              className="p-1 bg-gray-500 text-white rounded hover:bg-gray-600"
+                              title="İptal"
+                            >
+                              <X size={16} />
+                            </button>
+                          </td>
+                        </>
+                      ) : (
+                        // Görüntüleme Modu
+                        <>
+                          <td className="px-4 py-2 font-medium text-gray-900">
+                            {column.display_name}
+                            <span className="text-gray-500 text-xs ml-1">({column.name})</span>
+                            {!column.is_visible && <span className="text-red-600 ml-2 font-bold">[GİZLİ]</span>}
+                          </td>
+                          <td className="px-4 py-2 text-gray-600">{column.data_type}</td>
+                          <td className="px-4 py-2">
+                            {column.is_required ? '✓' : ''}
+                          </td>
+                          <td className="px-4 py-2">
+                            {column.is_editable ? '✓' : '✗'}
+                          </td>
+                          <td className="px-4 py-2 text-gray-600">{column.order}</td>
+                          <td className="px-4 py-2">
+                            <div className="flex gap-2 justify-center">
+                              <button
+                                onClick={() => toggleColumnVisibility(column.id, column.is_visible)}
+                                className={`p-1 rounded ${
+                                  column.is_visible
+                                    ? 'bg-blue-500 text-white hover:bg-blue-600'
+                                    : 'bg-gray-400 text-white hover:bg-gray-500'
+                                }`}
+                                title={column.is_visible ? 'Gizle' : 'Göster'}
+                              >
+                                {column.is_visible ? <Eye size={16} /> : <EyeOff size={16} />}
+                              </button>
+                              <button
+                                onClick={() => startEditColumn(column)}
+                                className="p-1 bg-yellow-500 text-white rounded hover:bg-yellow-600"
+                                title="Düzenle"
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              <button
+                                onClick={() => deleteColumn(column.id)}
+                                className="p-1 bg-red-500 text-white rounded hover:bg-red-600"
+                                title="Sil"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </>
                       )}
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+
+          {columns.length === 0 && (
+            <div className="text-center py-8 text-gray-500">
+              Bu sayfa için henüz kolon tanımlanmamış
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Audit Log Modal */}
+      {showAuditLog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-96 overflow-auto">
+            <div className="sticky top-0 bg-gray-100 p-4 flex justify-between items-center border-b">
+              <h3 className="text-lg font-semibold">Parametrelendirme Tarihçesi</h3>
+              <button
+                onClick={() => setShowAuditLog(false)}
+                className="text-gray-600 hover:text-gray-900"
+              >
+                <X size={24} />
+              </button>
+            </div>
+
+            <div className="p-4">
+              {auditLogs.length === 0 ? (
+                <p className="text-gray-500 text-center py-8">Henüz işlem kaydı yok</p>
+              ) : (
+                <div className="space-y-3">
+                  {auditLogs.map((log) => (
+                    <div key={log.id} className="border rounded-lg p-3 bg-gray-50">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold text-gray-900">{log.action}</p>
+                          {log.column_display_name && (
+                            <p className="text-sm text-gray-600">
+                              Kolon: <span className="font-medium">{log.column_display_name}</span>
+                            </p>
+                          )}
+                          <p className="text-sm text-gray-600 mt-1">{log.description}</p>
+                        </div>
+                        <div className="text-right text-xs text-gray-500">
+                          <p>{new Date(log.created_at).toLocaleString('tr-TR')}</p>
+                          <p className="mt-1 font-medium">{log.performed_by}</p>
+                        </div>
+                      </div>
                     </div>
                   ))}
-                  {lookupTables.length === 0 && (
-                    <p className="text-center text-gray-500 py-4">Henüz dropdown listesi eklenmedi</p>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Column Modal */}
-      {showColumnModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center">
-              <h3 className="text-lg font-bold">
-                {editingColumn ? 'Kolonu Düzenle' : 'Yeni Kolon Ekle'}
-              </h3>
-              <button
-                onClick={() => setShowColumnModal(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={editingColumn ? handleUpdateColumn : handleAddColumn} className="p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Kolon Adı (örn: plate)"
-                  value={columnForm.name}
-                  onChange={(e) => setColumnForm({ ...columnForm, name: e.target.value })}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  required
-                  disabled={editingColumn}
-                />
-                <input
-                  type="text"
-                  placeholder="Görüntü Adı (örn: Plaka)"
-                  value={columnForm.display_name}
-                  onChange={(e) => setColumnForm({ ...columnForm, display_name: e.target.value })}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={columnForm.data_type}
-                  onChange={(e) => setColumnForm({ ...columnForm, data_type: e.target.value })}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                >
-                  <option>TEXT</option>
-                  <option>INTEGER</option>
-                  <option>FLOAT</option>
-                  <option>DATE</option>
-                  <option>DATETIME</option>
-                  <option>BOOLEAN</option>
-                  <option>STATUS</option>
-                  <option>DROPDOWN</option>
-                  <option>JSON</option>
-                </select>
-                <select
-                  value={columnForm.field_type}
-                  onChange={(e) => setColumnForm({ ...columnForm, field_type: e.target.value })}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                >
-                  <option value="text">Metin</option>
-                  <option value="number">Sayı</option>
-                  <option value="date">Tarih</option>
-                  <option value="dropdown">Açılır Liste</option>
-                  <option value="checkbox">Kontrol Kutusu</option>
-                  <option value="button">Buton</option>
-                </select>
-              </div>
-
-              {columnForm.field_type === 'dropdown' && (
-                <select
-                  value={columnForm.lookup_table || ''}
-                  onChange={(e) => setColumnForm({ ...columnForm, lookup_table: e.target.value ? parseInt(e.target.value) : null })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                >
-                  <option value="">Lookup Tablosu Seçin</option>
-                  {lookupTables.map((lt) => (
-                    <option key={lt.id} value={lt.id}>
-                      {lt.display_name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {columnForm.field_type === 'button' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Buton Etiketi"
-                    value={columnForm.button_label}
-                    onChange={(e) => setColumnForm({ ...columnForm, button_label: e.target.value })}
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  />
-                  <select
-                    value={columnForm.button_action}
-                    onChange={(e) => setColumnForm({ ...columnForm, button_action: e.target.value })}
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  >
-                    <option value="">Aksiyon Seçin</option>
-                    <option value="delete">Sil</option>
-                    <option value="edit">Düzenle</option>
-                    <option value="view">Görüntüle</option>
-                  </select>
                 </div>
               )}
-
-              <input
-                type="number"
-                placeholder="Sıra"
-                value={columnForm.order}
-                onChange={(e) => setColumnForm({ ...columnForm, order: parseInt(e.target.value) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-              />
-
-              <div className="space-y-2 bg-gray-50 p-3 rounded-lg">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={columnForm.is_required}
-                    onChange={(e) => setColumnForm({ ...columnForm, is_required: e.target.checked })}
-                    className="rounded"
-                  />
-                  <span className="text-sm">Zorunlu</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={columnForm.is_visible}
-                    onChange={(e) => setColumnForm({ ...columnForm, is_visible: e.target.checked })}
-                    className="rounded"
-                  />
-                  <span className="text-sm">Görünür</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={columnForm.is_editable}
-                    onChange={(e) => setColumnForm({ ...columnForm, is_editable: e.target.checked })}
-                    className="rounded"
-                  />
-                  <span className="text-sm">Seçilebilir (Kullanıcı Düzenleyebilir)</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={columnForm.is_searchable}
-                    onChange={(e) => setColumnForm({ ...columnForm, is_searchable: e.target.checked })}
-                    className="rounded"
-                  />
-                  <span className="text-sm">Aranabilir</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={columnForm.is_sortable}
-                    onChange={(e) => setColumnForm({ ...columnForm, is_sortable: e.target.checked })}
-                    className="rounded"
-                  />
-                  <span className="text-sm">Sıralanabilir</span>
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full px-4 py-2 bg-blue-500 text-white rounded-lg font-semibold flex items-center justify-center gap-2 hover:bg-blue-600"
-              >
-                <Save className="w-4 h-4" />
-                Kaydet
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Lookup Modal */}
-      {showLookupModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full">
-            <div className="border-b p-4 flex justify-between items-center">
-              <h3 className="text-lg font-bold">Dropdown Listesi Ekle</h3>
-              <button
-                onClick={() => setShowLookupModal(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
-
-            <form onSubmit={handleAddLookup} className="p-4 space-y-3">
-              <input
-                type="text"
-                placeholder="Adı (örn: depot)"
-                value={lookupForm.name}
-                onChange={(e) => setLookupForm({ ...lookupForm, name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Görüntü Adı (örn: Depo)"
-                value={lookupForm.display_name}
-                onChange={(e) => setLookupForm({ ...lookupForm, display_name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                required
-              />
-              <textarea
-                placeholder="Açıklama (isteğe bağlı)"
-                value={lookupForm.description}
-                onChange={(e) => setLookupForm({ ...lookupForm, description: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                rows="2"
-              />
-
-              <button
-                type="submit"
-                className="w-full px-4 py-2 bg-green-500 text-white rounded-lg font-semibold flex items-center justify-center gap-2 hover:bg-green-600"
-              >
-                <Save className="w-4 h-4" />
-                Oluştur
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Lookup Value Modal */}
-      {showLookupValueModal && selectedLookupTable && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full">
-            <div className="border-b p-4 flex justify-between items-center">
-              <h3 className="text-lg font-bold">Değer Ekle</h3>
-              <button
-                onClick={() => setShowLookupValueModal(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddLookupValue} className="p-4 space-y-3">
-              <input
-                type="text"
-                placeholder="Değer (örn: depot1)"
-                value={lookupValueForm.value}
-                onChange={(e) => setLookupValueForm({ ...lookupValueForm, value: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Etiket (örn: Depo 1)"
-                value={lookupValueForm.label}
-                onChange={(e) => setLookupValueForm({ ...lookupValueForm, label: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Kod (isteğe bağlı)"
-                value={lookupValueForm.code}
-                onChange={(e) => setLookupValueForm({ ...lookupValueForm, code: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-              />
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={lookupValueForm.color}
-                  onChange={(e) => setLookupValueForm({ ...lookupValueForm, color: e.target.value })}
-                  className="w-12 h-10 border border-gray-300 rounded-lg cursor-pointer"
-                  title="Renk Seç"
-                />
-                <span className="text-sm text-gray-600">Renk (isteğe bağlı)</span>
-              </div>
-              <input
-                type="number"
-                placeholder="Sıra"
-                value={lookupValueForm.order}
-                onChange={(e) => setLookupValueForm({ ...lookupValueForm, order: parseInt(e.target.value) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-              />
-
-              <button
-                type="submit"
-                className="w-full px-4 py-2 bg-blue-500 text-white rounded-lg font-semibold flex items-center justify-center gap-2 hover:bg-blue-600"
-              >
-                <Save className="w-4 h-4" />
-                Ekle
-              </button>
-            </form>
           </div>
         </div>
       )}

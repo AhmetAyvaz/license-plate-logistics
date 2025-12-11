@@ -1,74 +1,63 @@
 import { useState, useEffect } from 'react';
-import api from '../api';
 import configService from '../services/configService';
 
+/**
+ * Hook - Tablo yapılandırmasını dinamik olarak yükle ve izle
+ * BusinessSettings'deki değişiklikleri otomatik olarak günceller
+ * 
+ * @param {string} tableName - Tablo adı (vehicle_entries, assignment_operations, vb)
+ * @param {array} defaultColumns - Eğer veritabanından alamazsa kullan
+ * @returns {object} { columns, loading, error }
+ */
 export const useTableConfig = (tableName, defaultColumns = []) => {
-    const [columns, setColumns] = useState(defaultColumns);
-    const [loading, setLoading] = useState(true);
+  const [columns, setColumns] = useState(defaultColumns);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-    useEffect(() => {
-        const fetchConfig = async () => {
-            try {
-                // Fetch dynamic columns from the backend
-                const dynamicColumns = await configService.fetchTableConfig(tableName);
-                
-                if (dynamicColumns && dynamicColumns.length > 0) {
-                    // Use columns from backend (BusinessSettings)
-                    setColumns(dynamicColumns);
-                } else {
-                    // Fall back to defaults if API returns nothing
-                    setColumns(defaultColumns);
-                }
-            } catch (error) {
-                console.error(`Error fetching config for ${tableName}:`, error);
-                // Use defaults if API fails
-                setColumns(defaultColumns);
-            } finally {
-                setLoading(false);
-            }
-        };
+  useEffect(() => {
+    if (!tableName) {
+      setLoading(false);
+      return;
+    }
 
-        if (tableName) {
-            fetchConfig();
-        } else {
-            setLoading(false);
+    const loadConfig = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Veritabanından dinamik kolon yapılandırmasını yükle
+        const dynamicColumns = await configService.fetchTableConfig(tableName);
+
+        if (dynamicColumns && dynamicColumns.length > 0) {
+          // Veritabanından gelen kolonları kullan
+          setColumns(dynamicColumns);
+        } else if (defaultColumns && defaultColumns.length > 0) {
+          // Fallback - eğer veritabanında yoksa default kullan
+          setColumns(defaultColumns);
         }
-
-        // Subscribe to column changes from BusinessSettings
-        const unsubscribe = configService.subscribeToColumnChanges(tableName, () => {
-            fetchConfig();
-        });
-
-        return unsubscribe;
-    }, [tableName]);
-
-    const saveConfig = async (newColumns) => {
-        try {
-            // Check if exists first (PUT) or create (POST)
-            // Since ViewSet handles this by ID usually, but we want by table_name.
-            // We might need a custom action or just try to get ID first.
-            // But our lookup_field is table_name. So PUT should work if it exists.
-
-            // First try to get it to see if it exists
-            try {
-                await api.get(`table-settings/${tableName}/`);
-                await api.put(`table-settings/${tableName}/`, {
-                    table_name: tableName,
-                    columns: newColumns
-                });
-            } catch (e) {
-                await api.post('table-settings/', {
-                    table_name: tableName,
-                    columns: newColumns
-                });
-            }
-            setColumns(newColumns);
-            return true;
-        } catch (error) {
-            console.error("Error saving table config:", error);
-            return false;
+      } catch (err) {
+        setError(err.message);
+        // Fallback - error durumunda default
+        if (defaultColumns && defaultColumns.length > 0) {
+          setColumns(defaultColumns);
         }
+      } finally {
+        setLoading(false);
+      }
     };
 
-    return { columns, setColumns, saveConfig, loading };
+    loadConfig();
+
+    // BusinessSettings'deki değişiklikleri dinle
+    const unsubscribe = configService.subscribeToColumnChanges(tableName, () => {
+      loadConfig();
+    });
+
+    // Cleanup
+    return unsubscribe;
+  }, [tableName, defaultColumns]);
+
+  return { columns, loading, error };
 };
+
+export default useTableConfig;
