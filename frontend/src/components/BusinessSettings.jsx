@@ -19,8 +19,21 @@ export default function BusinessSettings() {
   const [editingColumnId, setEditingColumnId] = useState(null);
   const [editingData, setEditingData] = useState({});
   const [showAuditLog, setShowAuditLog] = useState(false);
+  const [showAddColumnModal, setShowAddColumnModal] = useState(false);
   const [auditLogs, setAuditLogs] = useState([]);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  
+  // Yeni kolon formu state'i
+  const [newColumnForm, setNewColumnForm] = useState({
+    name: '',
+    display_name: '',
+    data_type: 'TEXT',
+    field_type: 'text',
+    is_visible: true,
+    is_editable: true,
+    is_searchable: true,
+    is_sortable: true
+  });
 
   // SuperAdmin kontrolü
   useEffect(() => {
@@ -147,6 +160,58 @@ export default function BusinessSettings() {
       configService.notifyColumnChange();
     } catch (err) {
       setError('Kolon güncellenemedi: ' + err.message);
+    }
+  };
+
+  // Yeni kolon ekle
+  const addNewColumn = async () => {
+    if (!isSuperAdmin) {
+      setError('Parametreleri değiştirmek için SuperAdmin olmanız gerekir');
+      return;
+    }
+
+    if (!newColumnForm.name || !newColumnForm.display_name) {
+      setError('Kolon adı ve görüntü adı gereklidir');
+      return;
+    }
+
+    if (!selectedPageId) {
+      setError('Lütfen bir sayfa seçiniz');
+      return;
+    }
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/tables/${selectedPageId}/columns/`,
+        {
+          ...newColumnForm,
+          order: (columns.length || 0) + 1
+        }
+      );
+
+      // Listeyi güncelle
+      setColumns([...columns, response.data]);
+      
+      // Formu sıfırla
+      setNewColumnForm({
+        name: '',
+        display_name: '',
+        data_type: 'TEXT',
+        field_type: 'text',
+        is_visible: true,
+        is_editable: true,
+        is_searchable: true,
+        is_sortable: true
+      });
+
+      setShowAddColumnModal(false);
+      setSuccessMessage('Yeni kolon başarıyla oluşturuldu');
+      setTimeout(() => setSuccessMessage(''), 3000);
+
+      // Diğer sayfalara bildir
+      configService.notifyColumnChange();
+    } catch (err) {
+      setError('Kolon eklenemedi: ' + err.message);
     }
   };
 
@@ -280,6 +345,20 @@ export default function BusinessSettings() {
 
           {/* Kolonlar Tablosu */}
           <div className="overflow-x-auto">
+            <div className="flex justify-between items-center mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <h3 className="text-lg font-semibold text-gray-800">Kolon Yönetimi</h3>
+              <button
+                onClick={() => setShowAddColumnModal(true)}
+                disabled={!isSuperAdmin || !selectedPageId}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition ${
+                  isSuperAdmin && selectedPageId
+                    ? 'bg-green-500 text-white hover:bg-green-600'
+                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                }`}
+              >
+                <Plus size={18} /> Kolon Ekle
+              </button>
+            </div>
             <table className="w-full text-sm">
               <thead className="bg-gray-100 border-b-2 border-gray-300">
                 <tr>
@@ -432,6 +511,141 @@ export default function BusinessSettings() {
               Bu sayfa için henüz kolon tanımlanmamış
             </div>
           )}
+        </div>
+      )}
+
+      {/* Kolon Ekle Modal */}
+      {showAddColumnModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full">
+            <div className="bg-gradient-to-r from-blue-500 to-blue-600 p-6 flex justify-between items-center">
+              <h2 className="text-2xl font-bold text-white">Yeni Kolon Ekle</h2>
+              <button
+                onClick={() => setShowAddColumnModal(false)}
+                className="text-white hover:bg-white hover:bg-opacity-20 p-2 rounded"
+              >
+                <X size={24} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-96 overflow-y-auto">
+              {/* Kolon Adı */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Kolon Adı *</label>
+                <input
+                  type="text"
+                  value={newColumnForm.name}
+                  onChange={(e) => setNewColumnForm({ ...newColumnForm, name: e.target.value })}
+                  placeholder="Örn: full_weight"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Görüntü Adı */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Görüntü Adı *</label>
+                <input
+                  type="text"
+                  value={newColumnForm.display_name}
+                  onChange={(e) => setNewColumnForm({ ...newColumnForm, display_name: e.target.value })}
+                  placeholder="Örn: Dolu Ağırlık"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Veri Tipi */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Veri Tipi</label>
+                <select
+                  value={newColumnForm.data_type}
+                  onChange={(e) => setNewColumnForm({ ...newColumnForm, data_type: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="TEXT">Metin (VARCHAR)</option>
+                  <option value="INTEGER">Tam Sayı (INT)</option>
+                  <option value="FLOAT">Ondalık Sayı (FLOAT)</option>
+                  <option value="DATE">Tarih (DATE)</option>
+                  <option value="DATETIME">Tarih Saat (DATETIME)</option>
+                  <option value="BOOLEAN">Evet/Hayır (BOOLEAN)</option>
+                  <option value="STATUS">Statü</option>
+                  <option value="DROPDOWN">Açılır Liste (Lookup)</option>
+                  <option value="JSON">JSON</option>
+                </select>
+              </div>
+
+              {/* Alan Tipi */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Alan Tipi</label>
+                <select
+                  value={newColumnForm.field_type}
+                  onChange={(e) => setNewColumnForm({ ...newColumnForm, field_type: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="text">Metin</option>
+                  <option value="number">Sayı</option>
+                  <option value="date">Tarih</option>
+                  <option value="dropdown">Açılır Liste</option>
+                  <option value="checkbox">Kontrol Kutusu</option>
+                  <option value="button">Buton</option>
+                </select>
+              </div>
+
+              {/* Kontrol Kutuları */}
+              <div className="grid grid-cols-2 gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newColumnForm.is_visible}
+                    onChange={(e) => setNewColumnForm({ ...newColumnForm, is_visible: e.target.checked })}
+                    className="rounded"
+                  />
+                  <span className="text-sm text-gray-700">Görünür</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newColumnForm.is_editable}
+                    onChange={(e) => setNewColumnForm({ ...newColumnForm, is_editable: e.target.checked })}
+                    className="rounded"
+                  />
+                  <span className="text-sm text-gray-700">Düzenlenebilir</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newColumnForm.is_searchable}
+                    onChange={(e) => setNewColumnForm({ ...newColumnForm, is_searchable: e.target.checked })}
+                    className="rounded"
+                  />
+                  <span className="text-sm text-gray-700">Aranabilir</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newColumnForm.is_sortable}
+                    onChange={(e) => setNewColumnForm({ ...newColumnForm, is_sortable: e.target.checked })}
+                    className="rounded"
+                  />
+                  <span className="text-sm text-gray-700">Sıralanabilir</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 p-6 flex justify-end gap-3 border-t">
+              <button
+                onClick={() => setShowAddColumnModal(false)}
+                className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400"
+              >
+                İptal
+              </button>
+              <button
+                onClick={addNewColumn}
+                className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 flex items-center gap-2"
+              >
+                <Plus size={18} /> Kolon Ekle
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
