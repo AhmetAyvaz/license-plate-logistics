@@ -1,11 +1,63 @@
 from rest_framework import viewsets, status
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
+from rest_framework.authtoken.models import Token
+from rest_framework.permissions import AllowAny
 from core.models import Role, UserProfile, SystemParameter
 from logistics.models import Depot, WhiteList, VehicleEntry, ActionLog
 from .serializers import *
 from django.utils import timezone
 from django.contrib.auth.models import User
+from django.contrib.auth import authenticate
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def login_view(request):
+    """Token-based login endpoint"""
+    username = request.data.get('username')
+    password = request.data.get('password')
+
+    if not username or not password:
+        return Response(
+            {'detail': 'Kullanıcı adı ve şifre gereklidir'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Kullanıcıyı authenticate et
+    user = authenticate(username=username, password=password)
+    if user is None:
+        return Response(
+            {'detail': 'Geçersiz kullanıcı adı veya şifre'},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
+
+    # Token oluştur veya mevcut olanı al
+    token, created = Token.objects.get_or_create(user=user)
+
+    # SuperAdmin kontrolü
+    is_super_admin = user.groups.filter(name='SuperAdmin').exists() or user.is_superuser
+
+    return Response({
+        'token': token.key,
+        'user_id': user.id,
+        'username': user.username,
+        'email': user.email,
+        'is_superuser': user.is_superuser,
+        'is_super_admin': is_super_admin,
+        'message': 'Giriş başarılı'
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def logout_view(request):
+    """Token-based logout endpoint"""
+    try:
+        request.user.auth_token.delete()
+        return Response({'message': 'Çıkış başarılı'}, status=status.HTTP_200_OK)
+    except:
+        return Response({'detail': 'Token bulunamadı'}, status=status.HTTP_400_BAD_REQUEST)
+
 
 class SystemParameterViewSet(viewsets.ModelViewSet):
     queryset = SystemParameter.objects.all()

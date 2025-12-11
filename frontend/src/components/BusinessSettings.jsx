@@ -27,13 +27,20 @@ export default function BusinessSettings() {
     checkSuperAdminStatus();
   }, []);
 
-  const checkSuperAdminStatus = async () => {
+  const checkSuperAdminStatus = () => {
     try {
-      // Kullanıcının grup bilgisini kontrol et - backend'den gelecek
-      // Şimdilik basit bir kontrol - gerçek uygulamada kullanıcı bilgisinden al
-      const response = await axios.get(`${API_URL}/audit-logs/summary/`);
-      setIsSuperAdmin(true); // Eğer endpoint erişilebiliyse SuperAdmin'dir
+      const userStr = localStorage.getItem('user');
+      if (!userStr) {
+        setIsSuperAdmin(false);
+        return;
+      }
+
+      const user = JSON.parse(userStr);
+      // Kullanıcı SuperAdmin mi?
+      const isSuperUser = user.is_super_admin === true || user.is_superuser === true;
+      setIsSuperAdmin(isSuperUser);
     } catch (err) {
+      console.error('SuperAdmin kontrol hatası:', err);
       setIsSuperAdmin(false);
     }
   };

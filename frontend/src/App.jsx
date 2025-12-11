@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import axios from 'axios';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Dashboard from './components/Dashboard';
@@ -13,6 +14,12 @@ import UserManagement from './components/UserManagement';
 import WhitelistManagement from './components/WhitelistManagement';
 import Login from './components/Login';
 import RoleManagement from './components/RoleManagement';
+
+// Token'ı localStorage'dan al ve axios default header'ına ekle
+const token = localStorage.getItem('token');
+if (token) {
+  axios.defaults.headers.common['Authorization'] = `Token ${token}`;
+}
 
 const Layout = ({ children }) => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
