@@ -21,6 +21,11 @@ if (token) {
   axios.defaults.headers.common['Authorization'] = `Token ${token}`;
 }
 
+// Eğer token yoksa, login'e yönlendir
+if (!token && window.location.pathname !== '/login' && !window.location.pathname.includes('standalone')) {
+  window.location.href = '/login';
+}
+
 const Layout = ({ children }) => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     return (
