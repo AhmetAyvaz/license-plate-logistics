@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Shield, Edit, Trash2, Eye, EyeOff, X, Info, Check } from 'lucide-react';
 import DataTable from './common/DataTable';
 import Button from './common/Button';
-import ViewSettingsModal from './common/ViewSettingsModal';
+import ViewSettings from './common/ViewSettings';
 import DynamicActionButtons from './common/DynamicActionButtons';
-import { useTableConfig } from '../hooks/useTableConfig';
+import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import { userService } from '../services/userService';
 import { roleService } from '../services/roleService';
@@ -43,9 +43,32 @@ export default function UserManagement() {
         is_active: true
     });
     const [editingId, setEditingId] = useState(null);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
 
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('user_table', DEFAULT_TABLE_CONFIGS['user_table']);
+    // Dinamik kolonları API'den çek
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('user_management');
+
+    // Fallback olarak default kolonları kullan
+    const allColumns = colsLoading 
+        ? DEFAULT_TABLE_CONFIGS['user_table'].filter(c => c.visible).sort((a, b) => a.order - b.order)
+        : dynamicCols
+            .filter(col => col.is_visible !== false)
+            .map(col => ({
+                key: col.name || col.column_name,
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
+
+    // View settings'e göre kolonları filter et
+    const configColumns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     const fetchData = async () => {
         try {
@@ -156,7 +179,7 @@ export default function UserManagement() {
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+    const columns = configColumns.filter(c => c.visible !== false).sort((a, b) => a.order - b.order);
 
     const getRolePermissions = () => {
         if (!selectedUser) return [];
@@ -179,16 +202,17 @@ export default function UserManagement() {
                     setIsModalOpen(true);
                     setShowPassword(false);
                 }}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
+                onSettingsClick={() => setShowViewSettings(true)}
                 onExportPdf={() => alert('PDF İndir')}
                 onExportExcel={() => alert('Excel İndir')}
             />
 
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="user_management"
             />
 
             {/* Details Modal */}

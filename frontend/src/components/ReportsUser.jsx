@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { reportService } from '../services/reportService';
 import DataTable from './common/DataTable';
-import ViewSettingsModal from './common/ViewSettingsModal';
+import ViewSettings from './common/ViewSettings';
 import DynamicActionButtons from './common/DynamicActionButtons';
-import { useTableConfig } from '../hooks/useTableConfig';
+import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import api from '../api';
 
@@ -13,9 +13,9 @@ export default function ReportsUser() {
     const [endDate, setEndDate] = useState('');
     const [results, setResults] = useState([]);
     const [users, setUsers] = useState([]);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
 
-    // Use a default config for user report if not exists, create a simple one
     const userReportDefaults = [
         { key: 'user', label: 'Kullanıcı', visible: true, order: 1 },
         { key: 'action', label: 'İşlem', visible: true, order: 2 },
@@ -24,7 +24,26 @@ export default function ReportsUser() {
         { key: 'timestamp', label: 'Tarih/Saat', visible: true, order: 5 },
     ];
 
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('user_report', userReportDefaults);
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('user_report');
+
+    const allColumns = colsLoading 
+        ? userReportDefaults.filter(c => c.visible).sort((a, b) => a.order - b.order)
+        : dynamicCols
+            .filter(col => col.is_visible !== false)
+            .map(col => ({
+                key: col.name || col.column_name,
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
+
+    const configColumns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     useEffect(() => {
         const fetchUsers = async () => {
@@ -88,7 +107,7 @@ export default function ReportsUser() {
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+    const columns = configColumns.filter(c => c.visible !== false).sort((a, b) => a.order - b.order);
 
     const handleNewRecord = () => {
         alert("Yeni kullanıcı işlem kaydı oluşturma modalı açılacak.");
@@ -145,14 +164,15 @@ export default function ReportsUser() {
                 onAction={handleAction}
                 showNewRecordButton={true}
                 onNewRecordClick={handleNewRecord}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
+                onSettingsClick={() => setShowViewSettings(true)}
             />
 
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="user_report"
             />
         </div>
     );

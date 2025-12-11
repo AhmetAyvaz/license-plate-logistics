@@ -6,9 +6,9 @@ import ReportsUser from './ReportsUser';
 import { reportService } from '../services/reportService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
-import ViewSettingsModal from './common/ViewSettingsModal';
+import ViewSettings from './common/ViewSettings';
 import DynamicActionButtons from './common/DynamicActionButtons';
-import { useTableConfig } from '../hooks/useTableConfig';
+import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
 const PlateReport = ({ depots }) => {
@@ -16,8 +16,29 @@ const PlateReport = ({ depots }) => {
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [results, setResults] = useState([]);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('plate_report', DEFAULT_TABLE_CONFIGS['plate_report']);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
+
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('plate_report');
+
+    const allColumns = colsLoading 
+        ? DEFAULT_TABLE_CONFIGS['plate_report'].filter(c => c.visible).sort((a, b) => a.order - b.order)
+        : dynamicCols
+            .filter(col => col.is_visible !== false)
+            .map(col => ({
+                key: col.name || col.column_name,
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
+
+    const configColumns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     const handleSearch = async () => {
         try {
@@ -70,7 +91,7 @@ const PlateReport = ({ depots }) => {
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+    const columns = configColumns.filter(c => c.visible !== false).sort((a, b) => a.order - b.order);
 
     const handleNewRecord = () => {
         alert("Yeni plaka kaydı oluşturma modalı açılacak.");
@@ -123,13 +144,14 @@ const PlateReport = ({ depots }) => {
                 onAction={handleAction}
                 showNewRecordButton={true}
                 onNewRecordClick={handleNewRecord}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
+                onSettingsClick={() => setShowViewSettings(true)}
             />
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="plate_report"
             />
         </div>
     );
@@ -138,8 +160,29 @@ const PlateReport = ({ depots }) => {
 const DailyReport = ({ depots }) => {
     const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
     const [results, setResults] = useState([]);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('daily_report', DEFAULT_TABLE_CONFIGS['daily_report']);
+    const [showViewSettings, setShowViewSettings] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState({});
+
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('daily_report');
+
+    const allColumns = colsLoading 
+        ? DEFAULT_TABLE_CONFIGS['daily_report'].filter(c => c.visible).sort((a, b) => a.order - b.order)
+        : dynamicCols
+            .filter(col => col.is_visible !== false)
+            .map(col => ({
+                key: col.name || col.column_name,
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
+
+    const configColumns = allColumns.filter(col => {
+        if (Object.keys(visibleColumns).length === 0) {
+            return true;
+        }
+        return visibleColumns[col.key] !== false;
+    });
 
     const handleSearch = async () => {
         try {
@@ -192,7 +235,7 @@ const DailyReport = ({ depots }) => {
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+    const columns = configColumns.filter(c => c.visible !== false).sort((a, b) => a.order - b.order);
 
     const handleNewRecord = () => {
         alert("Yeni günlük operasyon kaydı oluşturma modalı açılacak.");
@@ -226,13 +269,14 @@ const DailyReport = ({ depots }) => {
                 onAction={handleAction}
                 showNewRecordButton={true}
                 onNewRecordClick={handleNewRecord}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
+                onSettingsClick={() => setShowViewSettings(true)}
             />
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
+            <ViewSettings
+                isOpen={showViewSettings}
+                onClose={() => setShowViewSettings(false)}
+                columns={allColumns}
+                onColumnVisibilityChange={setVisibleColumns}
+                tableName="daily_report"
             />
         </div>
     );
