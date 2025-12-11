@@ -142,17 +142,6 @@ export default function Login() {
           </button>
         </form>
 
-        {/* Test Kullanıcı Bilgisi */}
-        <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg text-xs text-gray-600">
-          <p className="font-semibold text-blue-900 mb-2">📋 Test Kullanıcısı:</p>
-          <p className="mb-1">
-            <span className="font-mono bg-white px-2 py-1 rounded">Kullanıcı Adı: admin</span>
-          </p>
-          <p>
-            <span className="font-mono bg-white px-2 py-1 rounded">Şifre: Superadmin123!</span>
-          </p>
-        </div>
-
         {/* Footer */}
         <div className="mt-8 pt-6 border-t border-gray-200 text-center text-xs text-gray-500">
           <p>© 2024 Plaka Otomasyon Sistemi. Tüm Hakları Saklıdır.</p>
