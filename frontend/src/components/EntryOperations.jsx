@@ -99,8 +99,6 @@ export default function EntryOperations() {
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
-
     const actionButtons = [
         { icon: Package, label: 'Yükleme Emri', colorClass: 'bg-orange-500 text-white', action: 'Yükleme Emri' },
         { icon: RefreshCw, label: 'Güncelle', colorClass: 'bg-blue-500 text-white', action: 'Güncelle' },

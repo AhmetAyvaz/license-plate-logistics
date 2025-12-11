@@ -4,9 +4,8 @@ import { entryService } from '../services/entryService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
 import Button from './common/Button';
-import ViewSettingsModal from './common/ViewSettingsModal';
 import DetailsModal from './common/DetailsModal';
-import { useTableConfig } from '../hooks/useTableConfig';
+import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
 export default function AssignmentOperations() {
@@ -14,12 +13,24 @@ export default function AssignmentOperations() {
     const [depots, setDepots] = useState([]);
     const [assignedDepots, setAssignedDepots] = useState({});
     const [editingRows, setEditingRows] = useState({});
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
-    // Fetch dynamic columns from BusinessSettings, with fallback to defaults
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('assignment_table', DEFAULT_TABLE_CONFIGS['assignment_table']);
+    // Dinamik kolonları API'den çek (parametreler ekranından)
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('assignment_operations');
+
+    // Fallback olarak default kolonları kullan
+    const columns = colsLoading 
+        ? DEFAULT_TABLE_CONFIGS['assignment_table'].filter(c => c.visible).sort((a, b) => a.order - b.order)
+        : dynamicCols
+            .filter(col => col.is_visible !== false)
+            .map(col => ({
+                key: col.name || col.column_name,
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
 
     const fetchData = async () => {
         try {
@@ -175,8 +186,6 @@ export default function AssignmentOperations() {
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
-
     return (
         <>
             <DataTable
@@ -187,16 +196,8 @@ export default function AssignmentOperations() {
                 customRenderers={customRenderers}
                 onAction={handleAction}
                 showNewRecordButton={false}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
                 onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
                 onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
-            />
-
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
             />
 
             <DetailsModal

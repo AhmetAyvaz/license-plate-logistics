@@ -1,20 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2, Edit } from 'lucide-react';
 import DataTable from './common/DataTable';
-import ViewSettingsModal from './common/ViewSettingsModal';
-import { useTableConfig } from '../hooks/useTableConfig';
+
+import { useDynamicColumns } from '../hooks/useDynamicColumns';
+import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 import api from '../api';
 
 export default function WhitelistManagement() {
     const [data, setData] = useState([]);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
 
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('whitelist_table', [
-        { key: 'plate', label: 'Plaka', visible: true, order: 1 },
-        { key: 'description', label: 'Açıklama', visible: true, order: 2 },
-        { key: 'valid_until', label: 'Geçerlilik Tarihi', visible: true, order: 3 },
-        { key: 'actions', label: 'İşlemler', visible: true, order: 4 },
-    ]);
+    // Dinamik kolonları API'den çek (parametreler ekranından)
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('whitelist');
+
+    // Fallback olarak default kolonları kullan
+    const columns = colsLoading 
+        ? [
+            { key: 'plate', label: 'Plaka', visible: true, order: 1 },
+            { key: 'description', label: 'Açıklama', visible: true, order: 2 },
+            { key: 'valid_until', label: 'Geçerlilik Tarihi', visible: true, order: 3 },
+            { key: 'actions', label: 'İşlemler', visible: true, order: 4 },
+        ]
+        : dynamicCols
+            .filter(col => col.is_visible !== false)
+            .map(col => ({
+                key: col.name || col.column_name,
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
 
     const fetchData = async () => {
         try {
@@ -61,17 +75,10 @@ export default function WhitelistManagement() {
                 title="Beyaz Liste Yönetimi"
                 actionButtons={actionButtons}
                 onAction={handleAction}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
                 showNewRecordButton={true}
                 onNewRecordClick={() => alert("Yeni kayıt ekleme modalı açılacak.")}
                 onExportPdf={() => alert("PDF İndiriliyor...")}
                 onExportExcel={() => alert("Excel İndiriliyor...")}
-            />
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
             />
         </>
     );
