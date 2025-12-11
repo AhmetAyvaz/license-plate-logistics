@@ -9,6 +9,7 @@ from .serializers import *
 from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
+from dynamics.models import DynamicTable, DynamicColumn
 
 
 @api_view(['POST'])
@@ -57,6 +58,55 @@ def logout_view(request):
         return Response({'message': 'Çıkış başarılı'}, status=status.HTTP_200_OK)
     except:
         return Response({'detail': 'Token bulunamadı'}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def table_config_view(request):
+    """
+    Dinamik tablo konfigürasyonunu döner.
+    Query: ?table_name=vehicle_entries
+    """
+    table_name = request.query_params.get('table_name')
+    
+    if not table_name:
+        return Response(
+            {'detail': 'table_name parametresi gereklidir'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    try:
+        # Tablo bilgisini getir
+        table = DynamicTable.objects.get(name=table_name)
+        
+        # Sadece visible kolonları getir
+        columns = DynamicColumn.objects.filter(
+            table=table,
+            is_visible=True
+        ).order_by('order').values(
+            'id',
+            'name',
+            'display_name',
+            'data_type',
+            'field_type',
+            'order',
+            'is_searchable',
+            'is_sortable',
+            'is_editable'
+        )
+        
+        return Response({
+            'table_name': table.name,
+            'display_name': table.display_name,
+            'columns': list(columns),
+            'total_columns': len(list(columns))
+        }, status=status.HTTP_200_OK)
+        
+    except DynamicTable.DoesNotExist:
+        return Response(
+            {'detail': f'Tablo "{table_name}" bulunamadı'},
+            status=status.HTTP_404_NOT_FOUND
+        )
 
 
 class SystemParameterViewSet(viewsets.ModelViewSet):

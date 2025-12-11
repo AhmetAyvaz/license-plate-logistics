@@ -4,7 +4,7 @@ from rest_framework.routers import DefaultRouter
 from config.views import (
     SystemParameterViewSet, VehicleEntryViewSet, DepotViewSet, WhiteListViewSet,
     DashboardStatsView, PlateReportView, DailyReportView, UserReportView,
-    TableSettingsViewSet, login_view, logout_view
+    TableSettingsViewSet, login_view, logout_view, table_config_view
 )
 from core.views import UserViewSet, RoleViewSet
 
@@ -27,4 +27,5 @@ urlpatterns = [
     path('api/dynamics/', include('dynamics.urls')),
     path('api/login/', login_view, name='login'),
     path('api/logout/', logout_view, name='logout'),
+    path('api/table-config/', table_config_view, name='table-config'),
 ]

@@ -3,16 +3,14 @@ import { Package, Trash2, X, Info, RefreshCw } from 'lucide-react';
 import { entryService } from '../services/entryService';
 import { depotService } from '../services/depotService';
 import DataTable from './common/DataTable';
-import ViewSettingsModal from './common/ViewSettingsModal';
 import DetailsModal from './common/DetailsModal';
-import { useTableConfig } from '../hooks/useTableConfig';
+import { useDynamicColumns } from '../hooks/useDynamicColumns';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
 export default function EntryOperations() {
     const [entries, setEntries] = useState([]);
     const [depots, setDepots] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [formData, setFormData] = useState({
@@ -23,8 +21,21 @@ export default function EntryOperations() {
         load_order_pdf: null
     });
 
-    // Fetch dynamic columns from BusinessSettings, with fallback to defaults
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('entry_table', DEFAULT_TABLE_CONFIGS['entry_table']);
+    // Dinamik kolonları API'den çek (parametreler ekranından)
+    const { columns: dynamicCols, loading: colsLoading } = useDynamicColumns('vehicle_entries');
+
+    // Fallback olarak default kolonları kullan
+    const columns = colsLoading 
+        ? DEFAULT_TABLE_CONFIGS['entry_table'].filter(c => c.visible).sort((a, b) => a.order - b.order)
+        : dynamicCols
+            .filter(col => col.is_visible !== false) // Sadece visible olanlar
+            .map(col => ({
+                key: col.name || col.column_name, // API'den gelen 'name' field'ını kullan
+                label: col.display_name,
+                visible: true,
+                order: col.order
+            }))
+            .sort((a, b) => a.order - b.order);
 
     const fetchData = async () => {
         try {
@@ -133,16 +144,8 @@ export default function EntryOperations() {
                 customRenderers={customRenderers}
                 onAction={handleAction}
                 onNewRecordClick={() => setIsModalOpen(true)}
-                onSettingsClick={() => setIsViewSettingsOpen(true)}
                 onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
                 onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
-            />
-
-            <ViewSettingsModal
-                isOpen={isViewSettingsOpen}
-                onClose={() => setIsViewSettingsOpen(false)}
-                columns={configColumns}
-                onColumnChange={(newCols) => saveConfig(newCols)}
             />
 
             <DetailsModal
