@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import DynamicTable, DynamicColumn, DynamicStatus, DynamicRecord, TableMigrationLog, LookupTable, LookupValue, DynamicAuditLog
+from .models import DynamicTable, DynamicColumn, DynamicStatus, DynamicRecord, TableMigrationLog, LookupTable, LookupValue, DynamicAuditLog, DynamicAction
 
 
 class LookupValueSerializer(serializers.ModelSerializer):
@@ -90,3 +90,19 @@ class DynamicAuditLogSerializer(serializers.ModelSerializer):
             'id', 'old_value', 'new_value', 'performed_by',
             'ip_address', 'user_agent', 'created_at'
         ]
+
+
+class DynamicActionSerializer(serializers.ModelSerializer):
+    """Dinamik aksiyon butonlarının serileştirilmesi"""
+    
+    class Meta:
+        model = DynamicAction
+        fields = [
+            'id', 'table', 'name', 'label', 'action_type',
+            'target_field', 'target_value', 'required_status',
+            'is_row_action', 'button_color', 'button_icon',
+            'order', 'is_active', 'dialog_config', 'api_endpoint',
+            'requires_confirmation', 'confirmation_message',
+            'created_at', 'updated_at', 'created_by', 'updated_by'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by']

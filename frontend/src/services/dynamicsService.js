@@ -48,4 +48,24 @@ export const dynamicsAPI = {
   createLookupValue: (data) => api.post('/dynamics/lookup-values/', data),
   updateLookupValue: (id, data) => api.put(`/dynamics/lookup-values/${id}/`, data),
   deleteLookupValue: (id) => api.delete(`/dynamics/lookup-values/${id}/`),
+
+  // Actions
+  getActions: (tableId, isRowAction = null) => {
+    let url = `/dynamics/actions/?table_id=${tableId}`;
+    if (isRowAction !== null) {
+      url += `&is_row_action=${isRowAction}`;
+    }
+    return api.get(url);
+  },
+  getAction: (id) => api.get(`/dynamics/actions/${id}/`),
+  createAction: (data) => api.post('/dynamics/actions/', data),
+  updateAction: (id, data) => api.put(`/dynamics/actions/${id}/`, data),
+  deleteAction: (id) => api.delete(`/dynamics/actions/${id}/`),
+  
+  // Execute action
+  executeAction: (tableName, rowId, actionName) => api.post('/dynamics/actions/execute_action/', {
+    table_name: tableName,
+    row_id: rowId,
+    action_name: actionName,
+  }),
 };

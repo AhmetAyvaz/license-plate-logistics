@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     DynamicTableViewSet, DynamicColumnViewSet, DynamicStatusViewSet,
     DynamicRecordViewSet, TableMigrationLogViewSet, LookupTableViewSet, LookupValueViewSet,
-    DynamicAuditLogViewSet
+    DynamicAuditLogViewSet, DynamicActionViewSet
 )
 
 router = DefaultRouter()
@@ -15,6 +15,7 @@ router.register(r'migration-logs', TableMigrationLogViewSet, basename='migration
 router.register(r'lookup-tables', LookupTableViewSet, basename='lookuptable')
 router.register(r'lookup-values', LookupValueViewSet, basename='lookupvalue')
 router.register(r'audit-logs', DynamicAuditLogViewSet, basename='auditlog')
+router.register(r'actions', DynamicActionViewSet, basename='dynamicaction')
 
 urlpatterns = [
     path('', include(router.urls)),

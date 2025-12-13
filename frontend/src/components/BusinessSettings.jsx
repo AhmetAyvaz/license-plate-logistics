@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, Save, X, AlertCircle, ChevronDown, Eye, EyeOff, History } from 'lucide-react';
-import axios from 'axios';
+import api from '../api';
 import configService from '../services/configService';
-
-const API_URL = 'http://localhost:8000/api/dynamics';
 
 export default function BusinessSettings() {
   // Sayfa ve kolon yönetimi
@@ -54,11 +52,11 @@ export default function BusinessSettings() {
     try {
       setLoading(true);
       setError('');
-      const response = await axios.get(`${API_URL}/tables/`);
+      const response = await api.get('dynamics/tables/');
       setPages(response.data);
     } catch (err) {
       setError('Sayfalar yüklenemedi: ' + err.message);
-      console.error(err);
+      console.error('[BusinessSettings.fetchPages] Hata:', err);
     } finally {
       setLoading(false);
     }
@@ -74,13 +72,14 @@ export default function BusinessSettings() {
   const fetchColumnsForPage = async (tableId) => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API_URL}/tables/${tableId}/`);
+      const response = await api.get(`dynamics/tables/${tableId}/`);
       setSelectedPage(response.data);
       setColumns(response.data.columns || []);
       setError('');
+      console.log(`[BusinessSettings.fetchColumnsForPage] Kolon listesi yüklendi (tableId: ${tableId}):`, response.data.columns);
     } catch (err) {
       setError('Kolonlar yüklenemedi: ' + err.message);
-      console.error(err);
+      console.error(`[BusinessSettings.fetchColumnsForPage] Hata (tableId: ${tableId}):`, err);
     } finally {
       setLoading(false);
     }
@@ -94,14 +93,21 @@ export default function BusinessSettings() {
     }
 
     try {
-      const response = await axios.patch(
-        `${API_URL}/columns/${columnId}/toggle_visibility/`,
+      setLoading(true);
+      console.log(`[BusinessSettings.toggleColumnVisibility] Başlıyor - columnId: ${columnId}, mevcut is_visible: ${currentVisibility}`);
+      
+      const response = await api.patch(
+        `dynamics/columns/${columnId}/toggle_visibility/`,
         { is_visible: !currentVisibility }
       );
 
-      // Kolonları yeniden yükle
+      console.log(`[BusinessSettings.toggleColumnVisibility] ✅ API başarılı - Response:`, response.data);
+
+      // Kolonları yeniden yükle VE BİTENE KADAR BEKLE
       if (selectedPageId) {
-        fetchColumnsForPage(selectedPageId);
+        console.log(`[BusinessSettings.toggleColumnVisibility] Kolon listesi yeniden yükleniyor...`);
+        await fetchColumnsForPage(selectedPageId);
+        console.log(`[BusinessSettings.toggleColumnVisibility] Kolon listesi güncellendi. State:`, columns);
       }
 
       setSuccessMessage('Kolon görünürlüğü başarıyla değiştirildi');
@@ -110,7 +116,17 @@ export default function BusinessSettings() {
       // Diğer sayfalara bildir
       configService.notifyColumnChange();
     } catch (err) {
-      setError('Görünürlük değiştirilemedi: ' + err.message);
+      console.error(`[BusinessSettings.toggleColumnVisibility] ❌ HATA:`, {
+        columnId,
+        status: err.response?.status,
+        statusText: err.response?.statusText,
+        detail: err.response?.data?.detail,
+        message: err.message,
+        fullError: err
+      });
+      setError(`Görünürlük değiştirilemedi (${err.response?.status || 'Network'}): ` + (err.response?.data?.detail || err.message));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -132,11 +148,16 @@ export default function BusinessSettings() {
     }
 
     try {
-      await axios.patch(`${API_URL}/columns/${columnId}/`, editingData);
+      setLoading(true);
+      console.log(`[BusinessSettings.saveColumnEdit] Kolon ${columnId} düzenlemesi kaydediliyor:`, editingData);
       
-      // Kolonları yeniden yükle
+      await api.patch(`dynamics/columns/${columnId}/`, editingData);
+      
+      console.log(`[BusinessSettings.saveColumnEdit] ✅ API başarılı`);
+
+      // Kolonları yeniden yükle VE BİTENE KADAR BEKLE
       if (selectedPageId) {
-        fetchColumnsForPage(selectedPageId);
+        await fetchColumnsForPage(selectedPageId);
       }
 
       setEditingColumnId(null);
@@ -146,7 +167,10 @@ export default function BusinessSettings() {
       // Diğer sayfalara bildir
       configService.notifyColumnChange();
     } catch (err) {
-      setError('Kolon güncellenemedi: ' + err.message);
+      console.error(`[BusinessSettings.saveColumnEdit] ❌ HATA:`, err);
+      setError('Kolon güncellenemedi: ' + (err.response?.data?.detail || err.message));
+    } finally {
+      setLoading(false);
     }
   };
 

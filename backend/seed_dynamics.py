@@ -11,7 +11,7 @@ from django.db import transaction
 
 # Django ayarlarını kur
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-sys.path.insert(0, '/home/ahmetayvaz/Downloads/license-plate-logistics-main /license-plate-logistics-main/backend')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 django.setup()
 
 from dynamics.models import DynamicTable, DynamicColumn, DynamicStatus, LookupTable, LookupValue

@@ -2,7 +2,8 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.views.decorators.csrf import csrf_exempt
 from core.models import Role, UserProfile, SystemParameter
 from logistics.models import Depot, WhiteList, VehicleEntry, ActionLog
 from .serializers import *
@@ -11,6 +12,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 
 
+@csrf_exempt
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def login_view(request):
@@ -49,6 +51,7 @@ def login_view(request):
     }, status=status.HTTP_200_OK)
 
 
+@csrf_exempt
 @api_view(['POST'])
 def logout_view(request):
     """Token-based logout endpoint"""
@@ -60,11 +63,13 @@ def logout_view(request):
 
 
 class SystemParameterViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = SystemParameter.objects.all()
     serializer_class = SystemParameterSerializer
     lookup_field = 'key'
 
 class TableSettingsViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     from logistics.models import TableSettings
     queryset = TableSettings.objects.all()
     serializer_class = TableSettingsSerializer
@@ -74,6 +79,7 @@ from .utils import generate_load_order_pdf, send_notification_email
 from django.core.files.base import ContentFile
 
 class VehicleEntryViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = VehicleEntry.objects.all().order_by('-entry_time')
     serializer_class = VehicleEntrySerializer
 
@@ -118,14 +124,17 @@ class VehicleEntryViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(entry).data)
 
 class DepotViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = Depot.objects.all()
     serializer_class = DepotSerializer
 
 class WhiteListViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = WhiteList.objects.all()
     serializer_class = WhiteListSerializer
 
 class UserViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = User.objects.all()
     serializer_class = UserSerializer
 
@@ -135,6 +144,8 @@ class UserViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 class DashboardStatsView(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+    
     def list(self, request):
         today = timezone.now().date()
         total_entries = VehicleEntry.objects.count()
@@ -151,6 +162,7 @@ class DashboardStatsView(viewsets.ViewSet):
         })
 
 class PlateReportView(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = VehicleEntry.objects.all()
     serializer_class = VehicleEntrySerializer
     
@@ -170,6 +182,7 @@ class PlateReportView(viewsets.ReadOnlyModelViewSet):
         return queryset
 
 class DailyReportView(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = VehicleEntry.objects.filter(status='tamamlandi')
     serializer_class = VehicleEntrySerializer
     
@@ -179,6 +192,7 @@ class DailyReportView(viewsets.ReadOnlyModelViewSet):
         return queryset.filter(entry_time__date=date)
 
 class UserReportView(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = ActionLog.objects.all().order_by('-timestamp')
     serializer_class = ActionLogSerializer
     

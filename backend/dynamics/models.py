@@ -6,6 +6,19 @@ class DynamicTable(models.Model):
     name = models.CharField(max_length=100, unique=True, help_text="Tablo adı (örn: vehicle_entries)")
     display_name = models.CharField(max_length=100, help_text="Görüntü adı (örn: Araç Girişleri)")
     description = models.TextField(blank=True)
+    
+    # Django modeline karşılık gelen model adı (execute_action için kritik)
+    base_model_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Django modeline karşılık gelen sınıf adı (örn: VehicleEntry)"
+    )
+    
+    # Genel sayfa butonlarının görünürlüğü
+    show_add_button = models.BooleanField(default=True, help_text="Yeni Kayıt Ekle butonunu göster")
+    show_view_settings = models.BooleanField(default=True, help_text="Görünüm Ayarları butonunu göster")
+    show_export_buttons = models.BooleanField(default=True, help_text="Dışa Aktar (PDF/Excel) butonlarını göster")
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
@@ -231,3 +244,107 @@ class DynamicAuditLog(models.Model):
 
     def __str__(self):
         return f"{self.action} - {self.performed_by} - {self.created_at}"
+
+
+class DynamicAction(models.Model):
+    """Dinamik satır içi ve genel sayfa aksiyonları (butonlar)"""
+    ACTION_TYPE_CHOICES = [
+        ('STATUS_UPDATE', 'Statü Güncelleme'),
+        ('DELETE', 'Silme'),
+        ('OPEN_DIALOG', 'Dialog Aç'),
+        ('API_CALL', 'API Çağrısı'),
+        ('EXPORT', 'Dışa Aktar'),
+    ]
+
+    table = models.ForeignKey(DynamicTable, on_delete=models.CASCADE, related_name='actions')
+    name = models.CharField(max_length=100, help_text="Aksiyon benzersiz adı (örn: APPROVE_VEHICLE)")
+    label = models.CharField(max_length=100, help_text="Buton üzerinde görünecek metin")
+    action_type = models.CharField(
+        max_length=20,
+        choices=ACTION_TYPE_CHOICES,
+        default='STATUS_UPDATE',
+        help_text="Aksiyon türü"
+    )
+    
+    # Hedef alan ve değer
+    target_field = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Güncelleme yapılacak alan adı (örn: status)"
+    )
+    target_value = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="STATUS_UPDATE'de atanacak yeni değer (örn: approved)"
+    )
+    
+    # Görünürlük şartları
+    required_status = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Butonun görünmesi için satırın hangi statüde olması gerektiği"
+    )
+    
+    # Buton özellikleri
+    is_row_action = models.BooleanField(
+        default=True,
+        help_text="True ise satır içi buton, False ise genel sayfa buton"
+    )
+    button_color = models.CharField(
+        max_length=50,
+        default='bg-blue-500',
+        help_text="Tailwind CSS sınıfı (örn: bg-blue-500, bg-green-500)"
+    )
+    button_icon = models.CharField(
+        max_length=50,
+        blank=True,
+        help_text="Lucide React ikon adı (örn: Check, Trash2, Info)"
+    )
+    
+    # Sıralama ve durum
+    order = models.IntegerField(default=0, help_text="Butonun İşlemler kolonundaki sırası")
+    is_active = models.BooleanField(default=True)
+    
+    # Dialog konfigürasyonu
+    dialog_config = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="OPEN_DIALOG türü için form alanları ve yapısı"
+    )
+    
+    # API çağrısı konfigürasyonu
+    api_endpoint = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="API_CALL türü için çağrılacak endpoint (örn: /api/custom/send-email/)"
+    )
+    
+    # Onay gerektirme
+    requires_confirmation = models.BooleanField(
+        default=False,
+        help_text="Aksiyon yürütülmeden önce onay diyaloğu göster"
+    )
+    confirmation_message = models.TextField(
+        blank=True,
+        help_text="Onay diyaloğunda gösterilecek mesaj"
+    )
+    
+    # Audit ve zaman damgası
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.CharField(max_length=100, blank=True)
+    updated_by = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('table', 'name')
+        verbose_name = "Dinamik Aksiyon"
+        verbose_name_plural = "Dinamik Aksiyonlar"
+        indexes = [
+            models.Index(fields=['table', 'is_active']),
+            models.Index(fields=['table', 'is_row_action']),
+        ]
+
+    def __str__(self):
+        return f"{self.table.display_name} - {self.label}"
+

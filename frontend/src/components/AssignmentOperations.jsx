@@ -1,37 +1,46 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRightLeft, Info, Package } from 'lucide-react';
-import { entryService } from '../services/entryService';
-import { depotService } from '../services/depotService';
+import { Info, Trash2 } from 'lucide-react';
 import DataTable from './common/DataTable';
-import Button from './common/Button';
 import ViewSettingsModal from './common/ViewSettingsModal';
 import DetailsModal from './common/DetailsModal';
 import { useTableConfig } from '../hooks/useTableConfig';
+import { useDynamicActions } from '../hooks/useDynamicActions';
+import { dynamicsAPI } from '../services/dynamicsService';
 import { DEFAULT_TABLE_CONFIGS } from '../constants/tableDefaults';
 
 export default function AssignmentOperations() {
-    const [entries, setEntries] = useState([]);
-    const [depots, setDepots] = useState([]);
-    const [assignedDepots, setAssignedDepots] = useState({});
-    const [editingRows, setEditingRows] = useState({});
+    const [assignments, setAssignments] = useState([]);
+    const [table, setTable] = useState(null);
+    const [columns, setTableColumns] = useState([]);
     const [isViewSettingsOpen, setIsViewSettingsOpen] = useState(false);
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     // Fetch dynamic columns from BusinessSettings, with fallback to defaults
-    const { columns: configColumns, setColumns, saveConfig } = useTableConfig('assignment_table', DEFAULT_TABLE_CONFIGS['assignment_table']);
+    const { columns: configColumns, saveConfig } = useTableConfig('assignment_table', DEFAULT_TABLE_CONFIGS['assignment_table']);
+    
+    // Fetch dynamic row actions (buttons that appear on each row)
+    const { rowActions, pageActions, loading: actionsLoading } = useDynamicActions(5); // table_id = 5
 
     const fetchData = async () => {
         try {
-            const [entriesData, depotsData] = await Promise.all([
-                entryService.getAll(),
-                depotService.getAll()
-            ]);
-            // Filter for waiting or assigned
-            setEntries(entriesData.filter(e => ['bekleniyor', 'atamasi_yapildi'].includes(e.status)));
-            setDepots(depotsData);
+            setLoading(true);
+            // Fetch table definition (assignment_operations - ID: 5)
+            const tableRes = await dynamicsAPI.getTable(5);
+            setTable(tableRes.data);
+            
+            // Fetch columns
+            const colsRes = await dynamicsAPI.getTableColumns(5);
+            setTableColumns(colsRes.data);
+            
+            // Fetch records
+            const recordsRes = await dynamicsAPI.getRecords(5);
+            setAssignments(recordsRes.data);
         } catch (error) {
             console.error("Error fetching data:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -39,157 +48,107 @@ export default function AssignmentOperations() {
         fetchData();
     }, []);
 
-    const handleDepotChange = (id, depotId) => {
-        setAssignedDepots(prev => ({ ...prev, [id]: depotId }));
-    };
-
     const handleAction = async (action, record) => {
-        if (action === 'Depoya Ata') {
-            const depotId = assignedDepots[record.id] || record.assigned_depot;
-            if (!depotId) return alert('Lütfen bir depo seçin.');
-
+        // Check if it's a dynamic action
+        const dynamicAction = rowActions.find(a => a.name === action);
+        
+        if (dynamicAction) {
+            // Handle dynamic action
             try {
-                await entryService.assignDepot(record.id, depotId);
-                alert('Atama başarıyla yapıldı.');
-                setEditingRows(prev => ({ ...prev, [record.id]: false }));
+                if (dynamicAction.requires_confirmation) {
+                    const confirmed = window.confirm(dynamicAction.confirmation_message || `${dynamicAction.label} işlemini gerçekleştirmek istediğinize emin misiniz?`);
+                    if (!confirmed) return;
+                }
+
+                await dynamicsAPI.executeAction('assignment_operations', record.id, dynamicAction.name);
+                
+                // Refresh data after action
                 fetchData();
+                alert(`${dynamicAction.label} işlemi başarıyla tamamlandı.`);
             } catch (error) {
-                console.error("Assignment error:", error);
-                alert("Atama sırasında hata oluştu.");
+                console.error(`Error executing action ${action}:`, error);
+                alert(`${dynamicAction.label} işlemi sırasında hata oluştu.`);
             }
-        } else if (action === 'Güncelle') {
-            setEditingRows(prev => ({ ...prev, [record.id]: true }));
-            // Pre-select the current depot in the local state if not already set
-            if (!assignedDepots[record.id] && record.assigned_depot) {
-                setAssignedDepots(prev => ({ ...prev, [record.id]: record.assigned_depot }));
+        } else if (action === 'Sil') {
+            // Legacy hard-coded delete action (for backward compatibility)
+            if (window.confirm('Bu atama kaydını silmek istediğinize emin misiniz?')) {
+                try {
+                    await dynamicsAPI.deleteRecord(record.id);
+                    fetchData();
+                } catch (error) {
+                    console.error("Error deleting assignment:", error);
+                    alert("Silme işlemi sırasında hata oluştu.");
+                }
             }
         } else if (action === 'Detaylar') {
             setSelectedRecord(record);
             setIsDetailsOpen(true);
-        } else if (action === 'YuklemeEmri') {
-            if (record.load_order_pdf) {
-                window.open(record.load_order_pdf, '_blank');
-            } else {
-                alert('Yükleme emri bulunamadı (Henüz oluşturulmamış).');
-            }
         }
     };
 
-    const formatTime = (dateString) => {
-        if (!dateString) return '-';
-        const date = new Date(dateString);
-        return date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    };
+    const viewColumns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+
+    // Build action buttons: Dynamic actions + Static buttons
+    const dynamicActionButtons = rowActions.map(action => ({
+        icon: Info, // Could use action.button_icon if available
+        label: action.label,
+        action: action.name,
+        colorClass: action.button_color || 'bg-blue-500 text-white',
+        // Check visibility based on required_status
+        disabled: (record) => {
+            if (!action.required_status) return false;
+            const recordStatus = record.data?.status || record.status;
+            return recordStatus !== action.required_status;
+        }
+    }));
+
+    const staticActionButtons = [
+        { icon: Info, label: 'Detaylar', colorClass: 'bg-gray-500 text-white', action: 'Detaylar' },
+        { icon: Trash2, label: 'Sil', colorClass: 'bg-red-500 text-white', action: 'Sil' },
+    ];
+
+    const actionButtons = [...dynamicActionButtons, ...staticActionButtons];
 
     const customRenderers = {
         assigned_depot: (record) => {
-            const isAssigned = record.assigned_depot && record.assigned_depot !== '';
-            const isEditing = editingRows[record.id];
-
-            if (!isAssigned || isEditing) {
-                return (
-                    <select
-                        className="p-2 border border-gray-300 rounded-lg text-sm bg-white w-full"
-                        value={assignedDepots[record.id] || record.assigned_depot || ''}
-                        onChange={(e) => handleDepotChange(record.id, e.target.value)}
-                    >
-                        <option value="">Depo Seçiniz</option>
-                        {depots.map(depot => (
-                            <option key={depot.id} value={depot.id}>{depot.name}</option>
-                        ))}
-                    </select>
-                );
-            } else {
-                // Find depot name
-                const depot = depots.find(d => d.id === record.assigned_depot);
-                return <span className="text-gray-700 font-medium">{depot ? depot.name : 'Bilinmeyen Depo'}</span>;
-            }
+            const depot = record.data?.assigned_depot || record.assigned_depot;
+            return <span className="text-gray-700 font-medium">{depot || '-'}</span>;
         },
-        status: (record) => (
-            <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
-                ${record.status === 'bekleniyor' ? 'bg-yellow-100 text-yellow-800 animate-blink' :
-                    record.status === 'atamasi_yapildi' ? 'bg-blue-100 text-blue-800 animate-blink' :
+        status: (record) => {
+            const status = record.data?.status || record.status;
+            return (
+                <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
+                    ${status === 'atamasi_yapildi' ? 'bg-blue-100 text-blue-800' :
                         'bg-gray-100 text-gray-800'
-                }`}>
-                {record.status.toUpperCase()}
-            </span>
-        ),
-        entry_time: (record) => formatTime(record.entry_time),
-        assignment_time: (record) => formatTime(record.assignment_time),
-        loading_time: (record) => formatTime(record.loading_time),
-        actions: (record) => {
-            const isAssigned = record.assigned_depot && record.assigned_depot !== '';
-            const isEditing = editingRows[record.id];
-
-            if (!isAssigned || isEditing) {
-                return (
-                    <div className="flex gap-2">
-                        <Button
-                            onClick={() => handleAction('Depoya Ata', record)}
-                            variant="purple"
-                            size="sm"
-                            icon={ArrowRightLeft}
-                        >
-                            Depoya Ata
-                        </Button>
-                        <Button
-                            onClick={() => handleAction('Detaylar', record)}
-                            variant="secondary"
-                            size="sm"
-                            icon={Info}
-                        >
-                            Detaylar
-                        </Button>
-                    </div>
-                );
-            } else {
-                return (
-                    <div className="flex gap-2">
-                        <Button
-                            onClick={() => handleAction('YuklemeEmri', record)}
-                            variant="warning"
-                            size="sm"
-                            icon={Package}
-                        >
-                            Yükleme Emri
-                        </Button>
-                        <Button
-                            onClick={() => handleAction('Güncelle', record)}
-                            variant="primary"
-                            size="sm"
-                            icon={ArrowRightLeft}
-                        >
-                            Güncelle
-                        </Button>
-                        <Button
-                            onClick={() => handleAction('Detaylar', record)}
-                            variant="secondary"
-                            size="sm"
-                            icon={Info}
-                        >
-                            Detaylar
-                        </Button>
-                    </div>
-                );
-            }
+                    }`}>
+                    {status?.toUpperCase() || '-'}
+                </span>
+            );
         }
     };
 
-    const columns = configColumns.filter(c => c.visible).sort((a, b) => a.order - b.order);
+    const displayData = assignments.map(record => ({
+        ...record,
+        id: record.id,
+        plate: record.data?.plate,
+        company: record.data?.company,
+        assigned_depot: record.data?.assigned_depot,
+        assigned_worker: record.data?.assigned_worker,
+        status: record.data?.status,
+    }));
+
+    if (loading || actionsLoading) return <div className="p-6">Yükleniyor...</div>;
 
     return (
         <>
             <DataTable
-                data={entries}
-                columns={columns}
+                data={displayData}
+                columns={viewColumns}
                 title="Atama İşlemleri"
-                actionButtons={[]} // We are using customRenderers for actions
+                actionButtons={actionButtons}
                 customRenderers={customRenderers}
                 onAction={handleAction}
-                showNewRecordButton={false}
                 onSettingsClick={() => setIsViewSettingsOpen(true)}
-                onExportPdf={() => alert("PDF çıktısı hazırlanıyor...")}
-                onExportExcel={() => alert("Excel çıktısı hazırlanıyor...")}
             />
 
             <ViewSettingsModal
@@ -203,7 +162,6 @@ export default function AssignmentOperations() {
                 isOpen={isDetailsOpen}
                 onClose={() => setIsDetailsOpen(false)}
                 record={selectedRecord}
-                depots={depots}
             />
         </>
     );

@@ -31,14 +31,28 @@ export default function Dashboard() {
         unauthorized: 0,
         wrong_depot: 0
     });
+    const [error, setError] = useState(null);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchStats = async () => {
             try {
+                setLoading(true);
+                setError(null);
                 const response = await api.get('dashboard/');
                 setStats(response.data);
             } catch (error) {
                 console.error("Dashboard stats fetch error:", error);
+                setError('İstatistikler yüklenemedi. Lütfen daha sonra tekrar deneyin.');
+                // Default values ile devam et
+                setStats({
+                    total_entries: 0,
+                    completed: 0,
+                    unauthorized: 0,
+                    wrong_depot: 0
+                });
+            } finally {
+                setLoading(false);
             }
         };
         fetchStats();
@@ -50,6 +64,12 @@ export default function Dashboard() {
     return (
         <div className="space-y-8">
             <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">Anlık Kontrol Merkezi</h2>
+
+            {error && (
+                <div className="p-4 bg-red-50 text-red-600 text-sm rounded-lg border border-red-200">
+                    {error}
+                </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <DashboardCard title="Toplam Kayıtlı Giriş" value={stats.total_entries} icon={Truck} color="blue" />

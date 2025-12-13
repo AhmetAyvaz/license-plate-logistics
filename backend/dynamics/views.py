@@ -4,11 +4,16 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.db import transaction
 from django.contrib.auth.models import User
-from .models import DynamicTable, DynamicColumn, DynamicStatus, DynamicRecord, TableMigrationLog, LookupTable, LookupValue, DynamicAuditLog
+from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
+
+from .models import DynamicTable, DynamicColumn, DynamicStatus, DynamicRecord, TableMigrationLog, LookupTable, LookupValue, DynamicAuditLog, DynamicAction
 from .serializers import (
     DynamicTableSerializer, DynamicColumnSerializer, DynamicStatusSerializer,
     DynamicRecordSerializer, TableMigrationLogSerializer, LookupTableSerializer, LookupValueSerializer,
-    DynamicAuditLogSerializer
+    DynamicAuditLogSerializer, DynamicActionSerializer
 )
 
 
@@ -22,6 +27,7 @@ def is_super_admin(user):
 class DynamicTableViewSet(viewsets.ModelViewSet):
     queryset = DynamicTable.objects.all()
     serializer_class = DynamicTableSerializer
+    permission_classes = [IsAuthenticated]
 
     @action(detail=True, methods=['get'])
     def columns(self, request, pk=None):
@@ -39,6 +45,7 @@ class DynamicTableViewSet(viewsets.ModelViewSet):
 
 
 class DynamicColumnViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = DynamicColumn.objects.all()
     serializer_class = DynamicColumnSerializer
 
@@ -146,7 +153,10 @@ class DynamicColumnViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def toggle_visibility(self, request, pk=None):
         """Kolon görünürlüğünü aç/kapat (veri silinmez)"""
+        logger.info(f"[toggle_visibility] Başlıyor - User: {request.user.username}, Column ID: {pk}, Request data: {request.data}")
+        
         if not is_super_admin(request.user):
+            logger.warning(f"[toggle_visibility] Yetkisiz erişim - User: {request.user.username} SuperAdmin değil")
             return Response(
                 {'detail': 'Parametreleri değiştirmek için SuperAdmin olmanız gerekir.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -156,11 +166,15 @@ class DynamicColumnViewSet(viewsets.ModelViewSet):
         old_visibility = column.is_visible
         new_visibility = request.data.get('is_visible', not column.is_visible)
         
+        logger.info(f"[toggle_visibility] Değişim - Column: {column.display_name}, Old: {old_visibility}, New: {new_visibility}")
+        
         column.is_visible = new_visibility
         column.save()
+        
+        logger.info(f"[toggle_visibility] Database kaydı başarılı - Column ID: {column.id}, is_visible: {column.is_visible}")
 
         # Audit log kaydı
-        DynamicAuditLog.objects.create(
+        audit_log = DynamicAuditLog.objects.create(
             table=column.table,
             column=column,
             action='COLUMN_VISIBILITY_TOGGLE',
@@ -171,12 +185,18 @@ class DynamicColumnViewSet(viewsets.ModelViewSet):
             ip_address=self.get_client_ip(request),
             user_agent=request.META.get('HTTP_USER_AGENT', '')
         )
+        
+        logger.info(f"[toggle_visibility] Audit log kaydı başarılı - Audit ID: {audit_log.id}")
 
-        return Response({
+        response_data = {
             'id': column.id,
             'is_visible': column.is_visible,
             'message': f"Kolon {'gizlendi' if not new_visibility else 'gösterildi'}"
-        })
+        }
+        
+        logger.info(f"[toggle_visibility] ✅ Başarılı - Response: {response_data}")
+        
+        return Response(response_data)
 
     def get_client_ip(self, request):
         """İstemci IP adresini al"""
@@ -199,6 +219,7 @@ class DynamicColumnViewSet(viewsets.ModelViewSet):
 class DynamicStatusViewSet(viewsets.ModelViewSet):
     queryset = DynamicStatus.objects.all()
     serializer_class = DynamicStatusSerializer
+    permission_classes = [IsAuthenticated]
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
@@ -264,10 +285,12 @@ class DynamicStatusViewSet(viewsets.ModelViewSet):
 class DynamicRecordViewSet(viewsets.ModelViewSet):
     queryset = DynamicRecord.objects.all()
     serializer_class = DynamicRecordSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         queryset = DynamicRecord.objects.all()
-        table_id = self.request.query_params.get('table_id')
+        # Support both 'table' and 'table_id' parameter names
+        table_id = self.request.query_params.get('table_id') or self.request.query_params.get('table')
         if table_id:
             queryset = queryset.filter(table_id=table_id)
         return queryset
@@ -282,6 +305,7 @@ class DynamicRecordViewSet(viewsets.ModelViewSet):
 class TableMigrationLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = TableMigrationLog.objects.all()
     serializer_class = TableMigrationLogSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         queryset = TableMigrationLog.objects.all()
@@ -294,6 +318,7 @@ class TableMigrationLogViewSet(viewsets.ReadOnlyModelViewSet):
 class LookupTableViewSet(viewsets.ModelViewSet):
     queryset = LookupTable.objects.all()
     serializer_class = LookupTableSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         queryset = LookupTable.objects.all()
@@ -313,6 +338,7 @@ class LookupTableViewSet(viewsets.ModelViewSet):
 class LookupValueViewSet(viewsets.ModelViewSet):
     queryset = LookupValue.objects.all()
     serializer_class = LookupValueSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         queryset = LookupValue.objects.all()
@@ -440,3 +466,248 @@ class DynamicAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             'unique_users': performed_by,
             'last_action': DynamicAuditLog.objects.first().created_at if DynamicAuditLog.objects.exists() else None
         })
+
+
+class DynamicActionViewSet(viewsets.ModelViewSet):
+    """Dinamik aksiyon (buton) yönetimi"""
+    queryset = DynamicAction.objects.all()
+    serializer_class = DynamicActionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = DynamicAction.objects.filter(is_active=True)
+        table_id = self.request.query_params.get('table_id') or self.request.query_params.get('table')
+        is_row_action = self.request.query_params.get('is_row_action')
+        
+        if table_id:
+            queryset = queryset.filter(table_id=table_id)
+        if is_row_action is not None:
+            queryset = queryset.filter(is_row_action=is_row_action.lower() == 'true')
+        
+        return queryset.order_by('order')
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user.username or 'system')
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user.username or 'system')
+
+    @action(detail=False, methods=['post'])
+    def execute_action(self, request):
+        """
+        Aksiyonu yürüt
+        
+        POST /api/dynamics/actions/execute_action/
+        {
+            "table_name": "VehicleEntry",  # DynamicTable.name
+            "row_id": 123,
+            "action_name": "APPROVE_VEHICLE"
+        }
+        """
+        from django.apps import apps
+        from django.db import transaction
+        
+        table_name = request.data.get('table_name')
+        row_id = request.data.get('row_id')
+        action_name = request.data.get('action_name')
+        
+        if not all([table_name, row_id, action_name]):
+            return Response(
+                {'detail': 'table_name, row_id ve action_name gereklidir'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            # Dinamik tablo bulunuz
+            dynamic_table = DynamicTable.objects.get(name=table_name)
+            
+            # Aksiyon tanımını bul
+            action = DynamicAction.objects.get(
+                table=dynamic_table,
+                name=action_name,
+                is_active=True
+            )
+            
+            with transaction.atomic():
+                # Aksiyon türüne göre işle
+                if action.action_type == 'STATUS_UPDATE':
+                    return self._execute_status_update(
+                        dynamic_table, row_id, action, request.user
+                    )
+                elif action.action_type == 'DELETE':
+                    return self._execute_delete(
+                        dynamic_table, row_id, action, request.user
+                    )
+                elif action.action_type == 'API_CALL':
+                    return self._execute_api_call(action, row_id, request)
+                else:
+                    return Response(
+                        {'detail': f'Aksiyon türü {action.action_type} desteklenmiyor'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+        
+        except DynamicTable.DoesNotExist:
+            return Response(
+                {'detail': f'Tablo {table_name} bulunamadı'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except DynamicAction.DoesNotExist:
+            return Response(
+                {'detail': f'Aksiyon {action_name} bulunamadı'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'detail': f'Hata: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def _execute_status_update(self, dynamic_table, row_id, action, user):
+        """Statü güncelleme aksiyonunu yürüt"""
+        from django.apps import apps
+        from django.core.exceptions import ObjectDoesNotExist
+        
+        try:
+            # Django modelini bul
+            model_name = dynamic_table.base_model_name
+            model_class = None
+            
+            if model_name:
+                try:
+                    model_class = apps.get_model('dynamics', model_name)
+                except LookupError:
+                    # Model bulunamazsa, DynamicRecord kullan
+                    model_class = None
+            
+            # Eğer Django modeli yoksa, DynamicRecord'den güncelle
+            if not model_class:
+                record = DynamicRecord.objects.get(id=row_id, table=dynamic_table)
+                old_data = record.data.copy()
+                
+                record.data[action.target_field] = action.target_value
+                record.save()
+                
+                # Audit log
+                DynamicAuditLog.objects.create(
+                    table=dynamic_table,
+                    action=f'ACTION_{action.name}',
+                    old_value=old_data,
+                    new_value=record.data,
+                    description=f"Aksiyon {action.label} yürütüldü",
+                    performed_by=user.username or 'system',
+                    ip_address=self._get_client_ip(self.request),
+                    user_agent=self.request.META.get('HTTP_USER_AGENT', '')
+                )
+                
+                return Response({
+                    'success': True,
+                    'message': f'{action.label} işlemi başarıyla tamamlandı',
+                    'updated_record': DynamicRecordSerializer(record).data
+                })
+            else:
+                # Django modeli güncelle
+                obj = model_class.objects.get(id=row_id)
+                old_value = getattr(obj, action.target_field)
+                setattr(obj, action.target_field, action.target_value)
+                obj.save()
+                
+                # Audit log
+                DynamicAuditLog.objects.create(
+                    table=dynamic_table,
+                    action=f'ACTION_{action.name}',
+                    old_value={action.target_field: old_value},
+                    new_value={action.target_field: action.target_value},
+                    description=f"Aksiyon {action.label} yürütüldü",
+                    performed_by=user.username or 'system',
+                    ip_address=self._get_client_ip(self.request),
+                    user_agent=self.request.META.get('HTTP_USER_AGENT', '')
+                )
+                
+                return Response({
+                    'success': True,
+                    'message': f'{action.label} işlemi başarıyla tamamlandı'
+                })
+        
+        except Exception as e:
+            return Response(
+                {'detail': f'Statü güncellemesi başarısız: {str(e)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    def _execute_delete(self, dynamic_table, row_id, action, user):
+        """Silme aksiyonunu yürüt (Soft Delete)"""
+        try:
+            record = DynamicRecord.objects.get(id=row_id, table=dynamic_table)
+            
+            # Soft delete: status alanını 'deleted' olarak işaretle
+            old_data = record.data.copy()
+            record.data['deleted'] = True
+            record.data['deleted_at'] = str(datetime.now())
+            record.data['deleted_by'] = user.username or 'system'
+            record.save()
+            
+            # Audit log
+            DynamicAuditLog.objects.create(
+                table=dynamic_table,
+                action='SOFT_DELETE',
+                old_value=old_data,
+                new_value=record.data,
+                description=f"Kayıt {action.label} ile silinmiştir",
+                performed_by=user.username or 'system',
+                ip_address=self._get_client_ip(self.request),
+                user_agent=self.request.META.get('HTTP_USER_AGENT', '')
+            )
+            
+            return Response({
+                'success': True,
+                'message': f'{action.label} işlemi başarıyla tamamlandı'
+            })
+        
+        except Exception as e:
+            return Response(
+                {'detail': f'Silme başarısız: {str(e)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    def _execute_api_call(self, action, row_id, request):
+        """Dış API çağrısını yürüt"""
+        import requests
+        
+        try:
+            if not action.api_endpoint:
+                return Response(
+                    {'detail': 'API endpoint tanımlı değil'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Harici API çağrısı
+            payload = {'row_id': row_id, 'user': request.user.username}
+            response = requests.post(action.api_endpoint, json=payload)
+            
+            if response.status_code == 200:
+                return Response({
+                    'success': True,
+                    'message': f'{action.label} işlemi başarıyla tamamlandı',
+                    'api_response': response.json()
+                })
+            else:
+                return Response(
+                    {'detail': f'API çağrısı başarısız: {response.text}'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        
+        except Exception as e:
+            return Response(
+                {'detail': f'API çağrısı sırasında hata: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def _get_client_ip(self, request):
+        """İstemci IP adresini al"""
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0]
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+        return ip
+
